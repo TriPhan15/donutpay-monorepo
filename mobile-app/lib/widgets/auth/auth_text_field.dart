@@ -21,6 +21,7 @@ class AuthTextField extends StatefulWidget {
     this.onChanged,
     this.validator,
     this.helperText,
+    this.errorText,
     this.focusNode,
   });
 
@@ -36,6 +37,9 @@ class AuthTextField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
   final String? helperText;
+
+  /// Shown in red under the field, for a check made while the user types (outside a Form's validate).
+  final String? errorText;
   final FocusNode? focusNode;
 
   @override
@@ -74,6 +78,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
         hintText: widget.hint,
         helperText: widget.helperText,
         helperMaxLines: _supportingTextMaxLines,
+        errorText: widget.errorText,
         errorMaxLines: _supportingTextMaxLines,
         prefixIcon: Icon(
           widget.icon,

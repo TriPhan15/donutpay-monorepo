@@ -712,6 +712,16 @@
   "@loginWrongCredentials": {
     "description": "Shown when the server answers 401 to a login."
   },
+  "loginTooManyAttempts": "Too many failed sign-in attempts. Please try again in {minutes} minutes.",
+  "@loginTooManyAttempts": {
+    "description": "Shown when the server answers 429 to a login: the email or the IP is locked after 5 wrong passwords.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "15"
+      }
+    }
+  },
   "accountLocked": "Your account has been locked. Please contact the administrator.",
   "@accountLocked": {
     "description": "Shown when the server answers that the account is locked by an administrator: on login, and in a toast on the login screen when the app is signed out because of it."

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -534,6 +533,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get loginWrongCredentials => 'Sai email hoặc mật khẩu!';
+
+  @override
+  String loginTooManyAttempts(int minutes) {
+    return 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau $minutes phút.';
+  }
 
   @override
   String get accountLocked =>

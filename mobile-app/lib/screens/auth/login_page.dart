@@ -26,6 +26,9 @@ class LoginScreen extends StatefulWidget {
   @visibleForTesting
   static WidgetBuilder home = (_) => const MainScaffold();
 
+  /// How long core-backend refuses sign-ins after 5 wrong passwords (LoginAttemptService.LOCK_DURATION).
+  static const int lockoutMinutes = 15;
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -124,11 +127,14 @@ class _LoginScreenState extends State<LoginScreen> {
       await AppDialog.error(
         context,
         title: context.loc.loginFailedTitle,
-        message: UserFacingError.messageOf(
-          e,
-          context.loc,
-          unauthorizedMessage: context.loc.loginWrongCredentials,
-        ),
+        // core-backend's 429 message is Vietnamese only: the app says it in its own words, in either language.
+        message: UserFacingError.isTooManyRequests(e)
+            ? context.loc.loginTooManyAttempts(LoginScreen.lockoutMinutes)
+            : UserFacingError.messageOf(
+                e,
+                context.loc,
+                unauthorizedMessage: context.loc.loginWrongCredentials,
+              ),
       );
     } finally {
       if (mounted) setState(() => _isLoginLoading = false);

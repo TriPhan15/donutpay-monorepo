@@ -194,6 +194,62 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a confirmation that differs from the new password shows the mismatch line in red',
+      (tester) async {
+        await openPage(tester);
+        await fillForm(tester, confirmPassword: '${_newPassword}x');
+
+        final error = find.text(_vi.resetPasswordMismatch);
+        expect(error, findsOneWidget);
+        final colors = Theme.of(tester.element(error)).colorScheme;
+        expect(tester.widget<Text>(error).style?.color, colors.error);
+        expect(matchTick(), findsNothing);
+        expect(submitEnabled(tester), isFalse);
+      },
+    );
+
+    testWidgets(
+      'a confirmation typed so far without a mistake shows no mismatch line',
+      (tester) async {
+        await openPage(tester);
+        await fillForm(tester, confirmPassword: _newPassword.substring(0, 4));
+
+        expect(find.text(_vi.resetPasswordMismatch), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'fixing the confirmation removes the mismatch line and shows the tick',
+      (tester) async {
+        await openPage(tester);
+        await fillForm(tester, confirmPassword: 'Matkhau@21');
+        expect(find.text(_vi.resetPasswordMismatch), findsOneWidget);
+
+        await tester.enterText(
+          field(_vi.resetPasswordConfirmPasswordLabel),
+          _newPassword,
+        );
+        await tester.pump();
+
+        expect(find.text(_vi.resetPasswordMismatch), findsNothing);
+        expect(matchTick(), findsOneWidget);
+      },
+    );
+
+    testWidgets('the mismatch line is in English when the app is', (
+      tester,
+    ) async {
+      await openPage(tester, language: AppLanguage.english);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Confirm new password'),
+        'abc',
+      );
+      await tester.pump();
+
+      expect(find.text("The passwords don't match."), findsOneWidget);
+    });
+
     testWidgets('an empty old password keeps the button faded', (tester) async {
       await openPage(tester);
       await fillForm(tester, oldPassword: '');

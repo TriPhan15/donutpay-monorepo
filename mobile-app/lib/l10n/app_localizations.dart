@@ -1058,6 +1058,12 @@ abstract class AppLocalizations {
   /// **'Wrong email or password.'**
   String get loginWrongCredentials;
 
+  /// Shown when the server answers 429 to a login: the email or the IP is locked after 5 wrong passwords.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many failed sign-in attempts. Please try again in {minutes} minutes.'**
+  String loginTooManyAttempts(int minutes);
+
   /// Shown when the server answers that the account is locked by an administrator: on login, and in a toast on the login screen when the app is signed out because of it.
   ///
   /// In en, this message translates to:

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -540,6 +539,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginWrongCredentials => 'Wrong email or password.';
+
+  @override
+  String loginTooManyAttempts(int minutes) {
+    return 'Too many failed sign-in attempts. Please try again in $minutes minutes.';
+  }
 
   @override
   String get accountLocked =>

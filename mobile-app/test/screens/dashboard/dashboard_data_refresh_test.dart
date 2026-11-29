@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -314,6 +315,57 @@ void main() {
     expect(find.text('Chưa tải được trang chủ'), findsNothing);
     expect(find.byType(Dialog), findsNothing);
   });
+
+  testWidgets(
+    'a transaction saved offline shows "Gửi lỗi" on the home screen although its reload fails too',
+    (tester) async {
+      walletBalance = 100000;
+      transactions = [_tx(100000, id: 1, isExpense: false)];
+      final store = FakeLocalStore();
+      AppRepository.instance.localStore = store;
+      addTearDown(() => AppRepository.instance.localStore = FakeLocalStore());
+      await pump(tester, _tabs());
+
+      // Offline: the save and the reload it starts both fail.
+      Future<ResponseBody> unreachable(RequestOptions options) => Future.error(
+        DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        ),
+      );
+      backend.on('POST', _checkout, unreachable);
+      backend.on('GET', _mine, unreachable);
+      backend.on('GET', '/api/users/me', unreachable);
+      final save = AppRepository.instance.createTransaction(
+        1,
+        TransactionModel.draft(
+          title: 'Siêu thị',
+          category: 'Ăn uống',
+          amount: 45000,
+          date: DateTime.now(),
+          isExpense: true,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(await save, SyncStatus.error);
+      await tester.pumpAndSettle();
+
+      final home = find.byType(DashboardPage);
+      expect(
+        find.descendant(of: home, matching: find.text('Gửi lỗi')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Chưa tính ${vnd(-45000)} của giao dịch đang chờ gửi'),
+        findsOneWidget,
+      );
+      // The server rows shown before stay.
+      expect(
+        find.descendant(of: home, matching: find.text('Giao dịch 1')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('budgets failing on a reload keep the band that was shown', (
     tester,
