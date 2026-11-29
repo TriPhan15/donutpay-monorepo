@@ -59,17 +59,23 @@ class DateField extends StatelessWidget {
   static bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// [day] with the time of [value].
-  DateTime _onDay(DateTime day) => DateTime(
-    day.year,
-    day.month,
-    day.day,
-    value.hour,
-    value.minute,
-    value.second,
-    value.millisecond,
-    value.microsecond,
-  );
+  /// [day] with the time of [value], but never past [lastDate]: picking tomorrow while [value] holds a later time of
+  /// day than now would otherwise land beyond a "now + 1 day" limit and refuse a day the picker itself offered.
+  DateTime _onDay(DateTime day) {
+    final moment = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      value.hour,
+      value.minute,
+      value.second,
+      value.millisecond,
+      value.microsecond,
+    );
+    final last = lastDate;
+    if (last == null || !moment.isAfter(last)) return moment;
+    return DateTime(last.year, last.month, last.day, last.hour, last.minute);
+  }
 
   void _select(DateTime day) {
     if (_sameDay(day, value)) return;

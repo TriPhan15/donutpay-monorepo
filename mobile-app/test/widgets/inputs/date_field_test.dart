@@ -19,6 +19,7 @@ class _Host extends StatefulWidget {
     this.forTransaction = false,
     this.withTime = false,
     this.errorText,
+    this.lastDate,
   });
 
   final DateTime initial;
@@ -26,6 +27,7 @@ class _Host extends StatefulWidget {
   final bool forTransaction;
   final bool withTime;
   final String? errorText;
+  final DateTime? lastDate;
 
   @override
   State<_Host> createState() => _HostState();
@@ -44,6 +46,7 @@ class _HostState extends State<_Host> {
           forTransaction: widget.forTransaction,
           withTime: widget.withTime,
           errorText: widget.errorText,
+          lastDate: widget.lastDate,
           onChanged: (date) {
             widget.changes.add(date);
             setState(() => _value = date);
@@ -69,6 +72,7 @@ void main() {
     bool forTransaction = false,
     bool withTime = false,
     String? errorText,
+    DateTime? lastDate,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -81,6 +85,7 @@ void main() {
           forTransaction: forTransaction,
           withTime: withTime,
           errorText: errorText,
+          lastDate: lastDate,
         ),
       ),
     );
@@ -124,6 +129,24 @@ void main() {
 
       expect(changes.single, DateTime(2026, 3, 20, 18, 40));
       expect(find.text('20/03/2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a picked day whose kept time would pass lastDate stops at lastDate',
+    (tester) async {
+      await pump(
+        tester,
+        DateTime(2026, 3, 15, 18, 40),
+        lastDate: DateTime(2026, 3, 20, 9, 15, 30),
+      );
+
+      await tester.tap(find.text('15/03/2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('day-20')));
+      await tester.pumpAndSettle();
+
+      expect(changes.single, DateTime(2026, 3, 20, 9, 15));
     },
   );
 
