@@ -293,6 +293,15 @@ void main() {
         expect(refusal.messageFor(en), en.transactionRefused);
       },
     );
+
+    test('a date too far ahead is told in the language of the reader', () {
+      final en = lookupAppLocalizations(const Locale('en'));
+      const refusal = TransactionRefusedException(
+        'Ngày giao dịch không được ở tương lai.',
+      );
+      expect(refusal.messageFor(_vi), _vi.transactionDateTooFarAhead);
+      expect(refusal.messageFor(en), en.transactionDateTooFarAhead);
+    });
   });
 
   group('resendTransaction', () {

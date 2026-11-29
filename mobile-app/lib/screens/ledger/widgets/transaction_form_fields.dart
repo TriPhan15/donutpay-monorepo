@@ -5,6 +5,7 @@ import 'package:finance_ai_app/core/constants/input_limits.dart';
 import 'package:finance_ai_app/core/extensions/build_context_extension.dart';
 import 'package:finance_ai_app/core/theme/app_typography.dart';
 import 'package:finance_ai_app/core/utils/money_input_formatter.dart';
+import 'package:finance_ai_app/l10n/app_localizations.dart';
 
 /// "Danh mục *": the label over a part of a transaction form, the star in the expense colour when the part is
 /// required.
@@ -38,12 +39,16 @@ class FormFieldLabel extends StatelessWidget {
 
 /// The amount of a transaction form (T9 spec, 2.2: typed in 30), outlined with the floating label "Số tiền *",
 /// grouped as the language groups it while typing.
-class AmountField extends StatelessWidget {
+///
+/// With [requirePositive], once the user has typed in it, an amount that is empty or 0 is told under the field
+/// ([AppLocalizations.transactionAmountRequired]); a value the form put there itself is never flagged before that.
+class AmountField extends StatefulWidget {
   const AmountField({
     super.key,
     required this.controller,
     this.label,
     this.onChanged,
+    this.requirePositive = false,
   });
 
   final TextEditingController controller;
@@ -51,14 +56,34 @@ class AmountField extends StatelessWidget {
   /// "Số tiền" when null.
   final String? label;
   final ValueChanged<String>? onChanged;
+  final bool requirePositive;
+
+  @override
+  State<AmountField> createState() => _AmountFieldState();
+}
+
+class _AmountFieldState extends State<AmountField> {
+  bool _touched = false;
+
+  void _onChanged(String text) {
+    if (widget.requirePositive && !_touched) setState(() => _touched = true);
+    widget.onChanged?.call(text);
+  }
+
+  String? _errorText(AppLocalizations loc) {
+    if (!widget.requirePositive || !_touched) return null;
+    return MoneyInputFormatter.parse(widget.controller.text) == null
+        ? loc.transactionAmountRequired
+        : null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final loc = context.loc;
     return TextField(
-      controller: controller,
-      onChanged: onChanged,
+      controller: widget.controller,
+      onChanged: _onChanged,
       keyboardType: TextInputType.number,
       inputFormatters: [MoneyInputFormatter(loc.localeName)],
       style: TextStyle(
@@ -68,7 +93,7 @@ class AmountField extends StatelessWidget {
       ),
       decoration: InputDecoration(
         label: FormFieldLabel(
-          label ?? loc.addTransactionAmountLabel,
+          widget.label ?? loc.addTransactionAmountLabel,
           required: true,
         ),
         floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -84,6 +109,7 @@ class AmountField extends StatelessWidget {
           fontSize: AppTextSize.title,
           fontWeight: FontWeight.w600,
         ),
+        errorText: _errorText(loc),
       ),
     );
   }

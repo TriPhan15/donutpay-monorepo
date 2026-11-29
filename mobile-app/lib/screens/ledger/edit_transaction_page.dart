@@ -10,6 +10,7 @@ import 'package:finance_ai_app/core/extensions/build_context_extension.dart';
 import 'package:finance_ai_app/core/theme/app_typography.dart';
 import 'package:finance_ai_app/core/utils/app_date_format.dart';
 import 'package:finance_ai_app/core/utils/money_input_formatter.dart';
+import 'package:finance_ai_app/core/utils/transaction_date_limit.dart';
 import 'package:finance_ai_app/core/utils/user_facing_error.dart';
 import 'package:finance_ai_app/l10n/app_localizations.dart';
 import 'package:finance_ai_app/models/category_shortcuts.dart';
@@ -189,10 +190,14 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
     };
   }
 
-  /// A valid amount and at least one change.
+  /// A new date too far ahead; the date the transaction already has is sent only when changed, so it never blocks.
+  bool get _dateTooFarAhead =>
+      _date != _original.date && TransactionDateLimit.isTooFarAhead(_date);
+
+  /// A valid amount and date, and at least one change.
   bool get _canSave {
     final amount = MoneyInputFormatter.parse(_amountController.text);
-    return amount != null && _changes(amount).isNotEmpty;
+    return amount != null && !_dateTooFarAhead && _changes(amount).isNotEmpty;
   }
 
   /// Sends the changes. Returns null once the server has saved them, or the message to show in the language of [loc]
@@ -223,7 +228,7 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
   /// before the pop: here for the validation dialogs (nothing is awaited before them) and after each await below.
   Future<void> _save() async {
     final amount = MoneyInputFormatter.parse(_amountController.text);
-    if (_isSaving || !mounted || amount == null) return;
+    if (_isSaving || !mounted || amount == null || _dateTooFarAhead) return;
     final changes = _changes(amount);
     if (changes.isEmpty) return;
     final loc = context.loc;
@@ -298,7 +303,10 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        AmountField(controller: _amountController),
+                        AmountField(
+                          controller: _amountController,
+                          requirePositive: true,
+                        ),
                         const SizedBox(height: _gutter),
                         FormFieldLabel(
                           loc.transactionCategoryLabel,
@@ -324,6 +332,10 @@ class _EditTransactionPageState extends State<EditTransactionPage> {
                         DateField(
                           forTransaction: true,
                           value: _date,
+                          lastDate: TransactionDateLimit.latest(DateTime.now()),
+                          errorText: _dateTooFarAhead
+                              ? loc.transactionDateTooFarAhead
+                              : null,
                           onChanged: (date) => setState(() => _date = date),
                         ),
                         const SizedBox(height: _gutter),

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -342,6 +343,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server refused this transaction. Please check the details.';
 
   @override
+  String get transactionAmountRequired => 'The amount must be greater than 0.';
+
+  @override
+  String get transactionDateTooFarAhead =>
+      'The transaction date cannot be in the future.';
+
+  @override
   String get defaultUserName => 'User';
 
   @override
@@ -532,6 +540,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginWrongCredentials => 'Wrong email or password.';
+
+  @override
+  String get accountLocked =>
+      'Your account has been locked. Please contact the administrator.';
 
   @override
   String get loginSocialFailed =>

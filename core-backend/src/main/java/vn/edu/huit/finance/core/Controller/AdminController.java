@@ -146,6 +146,12 @@ public class AdminController {
         return "admin/login";
     }
 
+    /** Where a signed-in non-admin is forwarded (status 403), whatever the method of the refused request. */
+    @RequestMapping("/access-denied")
+    public String showAccessDeniedPage() {
+        return "admin/access-denied";
+    }
+
 
     @GetMapping("/categories")
     public String showCategories(Model model) {
@@ -162,6 +168,8 @@ public class AdminController {
         Page<Receipt> receiptsPage = receiptProcessingService.listNewestFirst(
                 PageRequest.of(Math.max(receiptPage, 0), normalizePageSize(size)));
         model.addAttribute("receipts", receiptsPage.getContent());
+        model.addAttribute("receiptDetails", receiptProcessingService.detailsOf(receiptsPage.getContent()));
+        model.addAttribute("ratedStores", receiptProcessingService.topRatedStores());
         model.addAttribute("receiptsPage", receiptsPage);
         model.addAttribute("pageSize", normalizePageSize(size));
         return "admin/receipts";

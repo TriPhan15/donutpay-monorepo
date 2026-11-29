@@ -82,6 +82,14 @@ void main() {
       'Tài khoản đã bị khóa',
     ),
     (
+      'a 403 for an account an administrator locked',
+      (RequestOptions _) => jsonResponse(403, {
+        'code': 'ACCOUNT_LOCKED',
+        'message': 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+      }),
+      'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+    ),
+    (
       'a server failure',
       (RequestOptions _) => jsonResponse(500, {
         'code': 500,

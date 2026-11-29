@@ -42,6 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static vn.edu.huit.finance.core.Security.CsrfTestSupport.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -203,8 +204,25 @@ class AccessDeniedAuditTest {
         events.clear();
 
         mockMvc.perform(get(ADMIN_PAGE).servletPath(ADMIN_PAGE).session(session))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl(AuditingAccessDeniedHandler.ADMIN_ACCESS_DENIED_PAGE));
 
         assertOneDenialRecorded("Quy tắc phân quyền theo URL", "GET " + ADMIN_PAGE);
+    }
+
+    @Test
+    void aUserSignedInOnTheAdminPagesMayOpenThe403PageItself() throws Exception {
+        MockHttpSession session = (MockHttpSession) mockMvc.perform(post("/admin/login").with(csrf()).servletPath("/admin/login")
+                        .param("username", BOB).param("password", PASSWORD))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getRequest().getSession();
+        events.clear();
+
+        // No controller of the page in this slice: 404 shows the URL rule let the user through instead of refusing again.
+        mockMvc.perform(get(AuditingAccessDeniedHandler.ADMIN_ACCESS_DENIED_PAGE)
+                        .servletPath(AuditingAccessDeniedHandler.ADMIN_ACCESS_DENIED_PAGE).session(session))
+                .andExpect(status().isNotFound());
+
+        assertEquals(List.of(), recorded());
     }
 }

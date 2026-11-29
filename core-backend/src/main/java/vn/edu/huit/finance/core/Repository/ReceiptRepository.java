@@ -1,5 +1,6 @@
 package vn.edu.huit.finance.core.Repository;
 
+import vn.edu.huit.finance.core.Dto.StoreRatingDto;
 import vn.edu.huit.finance.core.Entity.Receipt;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -44,6 +45,17 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "transaction")
     Page<Receipt> findAllByOrderByCreatedAtDesc(Pageable pageable);
+    /**
+     * Cửa hàng (tên trên hóa đơn) có giao dịch được chấm sao, cửa hàng nhiều lượt chấm nhất trước, kèm điểm trung bình;
+     * một câu GROUP BY, số dòng do {@code pageable} giới hạn.
+     */
+    @Query("SELECT new vn.edu.huit.finance.core.Dto.StoreRatingDto(r.vendorName, COUNT(t.id), AVG(t.rating)) " +
+           "FROM Receipt r JOIN r.transaction t " +
+           "WHERE t.rating IS NOT NULL AND r.vendorName IS NOT NULL " +
+           "GROUP BY r.vendorName " +
+           "ORDER BY COUNT(t.id) DESC, AVG(t.rating) DESC, r.vendorName ASC")
+    List<StoreRatingDto> findRatedStores(Pageable pageable);
+
     @org.springframework.data.jpa.repository.Query("SELECT r.status, COUNT(r) FROM Receipt r GROUP BY r.status")
     List<Object[]> getReceiptStatusStatistics();
 }

@@ -80,4 +80,36 @@ class OcrCorrectionDetectorTest {
     void sellerDiffersByCase_isACorrection() {
         assertEquals(1, detector.diff(ai("Highlands", null, null), "highlands", null, null).corrections().size());
     }
+
+    @Test
+    void addressDiffers_isAnAddressCorrection() {
+        ExtractedReceiptDto ai = ExtractedReceiptDto.builder().address("12 Nguyễn Trãi").build();
+
+        OcrCorrectionDiff result = detector.diff(ai, null, null, null, " 15 Lê Lợi ");
+
+        assertEquals(List.of(new OcrFieldCorrection(OcrField.ADDRESS, "12 Nguyễn Trãi", "15 Lê Lợi")), result.corrections());
+        assertTrue(result.clearedFields().isEmpty());
+    }
+
+    @Test
+    void addressTrimmedEqual_isCleared() {
+        ExtractedReceiptDto ai = ExtractedReceiptDto.builder().address("12 Nguyễn Trãi").build();
+
+        OcrCorrectionDiff result = detector.diff(ai, null, null, null, "  12 Nguyễn Trãi ");
+
+        assertTrue(result.corrections().isEmpty());
+        assertEquals(List.of(OcrField.ADDRESS), result.clearedFields());
+    }
+
+    @Test
+    void blankAddress_ignored() {
+        assertTrue(detector.diff(ExtractedReceiptDto.builder().address("12 Nguyễn Trãi").build(), null, null, null, "  ")
+                .isEmpty());
+    }
+
+    @Test
+    void aiReadNoAddress_userAddressIsACorrection() {
+        assertEquals(List.of(new OcrFieldCorrection(OcrField.ADDRESS, null, "15 Lê Lợi")),
+                detector.diff(ExtractedReceiptDto.empty(), null, null, null, "15 Lê Lợi").corrections());
+    }
 }

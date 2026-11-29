@@ -21,6 +21,8 @@ import '../helpers/recording_outbox.dart';
 const String _refreshCall = 'POST /api/auth/refresh';
 const String _homeText = 'Trang chủ';
 // English on purpose: the text has to follow the language setting, not be written into the interceptor.
+const String _accountLockedText =
+    'Your account has been locked. Please contact the administrator.';
 const String _sessionEndedText =
     'Your session has ended, for example because your password was changed. Please sign in again.';
 
@@ -28,6 +30,9 @@ ResponseBody _unauthorized() => jsonResponse(401, {
   'code': 401,
   'message': 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.',
 });
+
+ResponseBody _accountLocked() =>
+    jsonResponse(403, {'code': 403, 'message': 'Tài khoản đã bị khóa.'});
 
 /// Counts the routes pushed on the app's navigator.
 class _PushCounter extends NavigatorObserver {
@@ -225,4 +230,53 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'requests refused because the account is locked: no refresh, one redirect to the login screen, the locked toast',
+    (tester) async {
+      final pushes = await pumpSignedInApp(tester);
+      backend.on('GET', '/api/budgets', (_) => _accountLocked());
+      backend.on(
+        'GET',
+        '/api/notifications/unread-count',
+        (_) => _accountLocked(),
+      );
+
+      final outcomes = <Object?>[];
+      record(RemoteApiHelper.instance.getBudgets(), outcomes);
+      record(RemoteApiHelper.instance.getUnreadNotificationCount(), outcomes);
+      await letTheRequestsRun(tester);
+
+      expect(outcomes, hasLength(2));
+      expect(outcomes, everyElement(isDioError(403)));
+      expect(backend.calls.where((c) => c == _refreshCall), isEmpty);
+      expect(pushes.pushes, 1);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text(_accountLockedText), findsOneWidget);
+      expect(find.text(_sessionEndedText), findsNothing);
+      expect(SessionService.currentToken, isNull);
+      expect(SessionService.currentUserId, isNull);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('a 403 for another reason keeps the session', (tester) async {
+    final pushes = await pumpSignedInApp(tester);
+    backend.on(
+      'GET',
+      '/api/budgets',
+      (_) => jsonResponse(403, {'code': 403, 'message': 'Không có quyền'}),
+    );
+
+    final outcomes = <Object?>[];
+    record(RemoteApiHelper.instance.getBudgets(), outcomes);
+    await letTheRequestsRun(tester);
+
+    expect(outcomes, [isDioError(403)]);
+    expect(pushes.pushes, 0);
+    expect(find.text(_homeText), findsOneWidget);
+    expect(SessionService.currentToken, 'access-token');
+  });
 }

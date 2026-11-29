@@ -48,6 +48,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          # Pinned: stable 3.50 deprecates package:flutter/material.dart and analyze then fails on 237 infos.
+          flutter-version: '3.47.5'
           cache: true
 
       - name: Run mobile checks
@@ -190,6 +192,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          # Pinned: stable 3.50 deprecates package:flutter/material.dart and analyze then fails on 237 infos.
+          flutter-version: '3.47.5'
           cache: true
 
       - name: Check release secrets

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:finance_ai_app/core/constants/transaction_categories.dart';
 import 'package:finance_ai_app/core/extensions/build_context_extension.dart';
 import 'package:finance_ai_app/core/utils/money_input_formatter.dart';
+import 'package:finance_ai_app/core/utils/transaction_date_limit.dart';
 import 'package:finance_ai_app/models/category_shortcuts.dart';
 import 'package:finance_ai_app/models/sync_status.dart';
 import 'package:finance_ai_app/models/transaction_model.dart';
@@ -150,7 +151,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   double? get _amount => MoneyInputFormatter.parse(_amountController.text);
 
-  bool get _isValid => _amount != null;
+  bool get _dateTooFarAhead =>
+      TransactionDateLimit.isTooFarAhead(_selectedDate);
+
+  bool get _isValid => _amount != null && !_dateTooFarAhead;
 
   bool get _hasTypedData =>
       _amountController.text.trim().isNotEmpty ||
@@ -182,7 +186,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   Future<void> _saveTransaction() async {
     final amount = _amount;
     final category = _selectedCategory;
-    if (_isSaving || !mounted || amount == null) return;
+    if (_isSaving || !mounted || amount == null || _dateTooFarAhead) return;
     final loc = context.loc;
     final userId = SessionService.currentUserId;
     if (userId == null) {
@@ -294,7 +298,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          AmountField(controller: _amountController),
+                          AmountField(
+                            controller: _amountController,
+                            requirePositive: true,
+                          ),
                           const SizedBox(height: _gutter),
                           FormFieldLabel(
                             loc.transactionCategoryLabel,
@@ -313,6 +320,12 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           DateField(
                             forTransaction: true,
                             value: _selectedDate,
+                            lastDate: TransactionDateLimit.latest(
+                              DateTime.now(),
+                            ),
+                            errorText: _dateTooFarAhead
+                                ? loc.transactionDateTooFarAhead
+                                : null,
                             onChanged: (date) =>
                                 setState(() => _selectedDate = date),
                           ),

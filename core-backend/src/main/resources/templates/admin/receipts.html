@@ -14,6 +14,26 @@
 <div th:replace="~{admin/layout/_layout :: main('Quản lý Hóa đơn AI', ~{:: #main-content})}">
     <div id="main-content">
 
+        <div class="card shadow-sm border-0 border-top border-4 border-warning mb-4" id="ratedStoresCard">
+            <div class="card-header bg-white border-bottom pt-3 pb-2">
+                <h5 class="card-title text-warning fw-bold mb-0"><i class="bi bi-star-fill me-2"></i>Cửa hàng được đánh giá</h5>
+                <p class="text-muted small mb-0 mt-1">Các cửa hàng có nhiều lượt chấm sao nhất (theo tên trên hóa đơn) và điểm trung bình</p>
+            </div>
+            <div class="card-body p-3">
+                <p th:if="${#lists.isEmpty(ratedStores)}" class="text-muted small mb-0">Chưa có hóa đơn nào được chấm sao.</p>
+                <ul th:unless="${#lists.isEmpty(ratedStores)}" class="list-group list-group-flush">
+                    <li th:each="store : ${ratedStores}" class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="fw-bold text-primary" th:text="${store.storeName}"></span>
+                        <span>
+                            <span class="text-warning">★</span>
+                            <span class="fw-bold store-average" th:text="${#numbers.formatDecimal(store.averageRating, 1, 1, 'COMMA')}"></span>/5
+                            <span class="text-muted small ms-2" th:text="${store.ratingCount + ' lượt'}"></span>
+                        </span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
         <div class="card shadow-sm border-0 border-top border-4 border-danger">
             <div class="card-header bg-white border-bottom pt-3 pb-2">
                 <h5 class="card-title text-success fw-bold mb-0">
@@ -28,6 +48,7 @@
                         <th class="text-center" style="width: 10%;">ID</th>
                         <th>Tên Cửa hàng</th>
                         <th class="text-end" style="width: 20%;">Tiền AI đọc</th>
+                        <th style="width: 15%;">Đánh giá</th>
                         <th class="text-center" style="width: 15%;">Ảnh gốc</th>
                         <th class="text-center" style="width: 15%;">Trạng thái</th>
                         <th class="text-center" style="width: 20%;">Hành động</th>
@@ -40,6 +61,15 @@
                         <td class="text-center fw-bold text-muted" th:text="${'#' + receipt.id}"></td>
                         <td class="fw-bold text-primary" th:text="${receipt.vendorName}"></td>
                         <td class="text-end fw-bold text-danger fs-6" th:text="${#numbers.formatInteger(receipt.extractedTotal, 1, 'POINT') + ' VNĐ'}"></td>
+                        <td th:with="tx=${receipt.transaction}" th:attr="data-order=${tx != null and tx.rating != null ? tx.rating : 0}">
+                            <th:block th:if="${tx != null and tx.rating != null}">
+                                <span class="text-warning text-nowrap" th:text="${#strings.repeat('★', tx.rating.intValue())}"></span>
+                                <span class="fw-bold receipt-rating" th:text="${#numbers.formatDecimal(tx.rating, 1, 1, 'COMMA') + '/5'}"></span>
+                            </th:block>
+                            <div th:if="${tx != null and !#strings.isEmpty(tx.reviewNote)}" class="small text-muted text-truncate receipt-review-note"
+                                 style="max-width: 220px;" th:title="${tx.reviewNote}" th:text="${#strings.abbreviate(tx.reviewNote, 40)}"></div>
+                            <span th:if="${tx == null or (tx.rating == null and #strings.isEmpty(tx.reviewNote))}" class="text-muted">—</span>
+                        </td>
                         <td class="text-center">
                             <a th:if="${receipt.imageUrl != null and (#strings.startsWith(#strings.toLowerCase(receipt.imageUrl), 'https://') or #strings.startsWith(#strings.toLowerCase(receipt.imageUrl), 'http://'))}" th:href="${receipt.imageUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info rounded-pill px-3 fw-bold">
                                 <i class="bi bi-image me-1"></i> Xem ảnh
@@ -47,11 +77,17 @@
                             <span th:unless="${receipt.imageUrl != null and (#strings.startsWith(#strings.toLowerCase(receipt.imageUrl), 'https://') or #strings.startsWith(#strings.toLowerCase(receipt.imageUrl), 'http://'))}" class="text-muted small badge bg-light text-dark">Chưa có ảnh</span>
                         </td>
                         <td class="text-center">
-                            <span th:if="${receipt.legacyStatus == 'SUCCESS'}" class="badge bg-success rounded-pill px-3 py-2 w-100">Thành công</span>
+                            <span th:if="${T(vn.edu.huit.finance.core.Entity.ReceiptStatus).APPROVED.matches(receipt.status)}" class="badge bg-primary rounded-pill px-3 py-2 w-100">Đã duyệt</span>
+                            <span th:if="${receipt.legacyStatus == 'SUCCESS' and !T(vn.edu.huit.finance.core.Entity.ReceiptStatus).APPROVED.matches(receipt.status)}" class="badge bg-success rounded-pill px-3 py-2 w-100">Thành công</span>
                             <span th:if="${receipt.legacyStatus == 'FAILED'}" class="badge bg-danger rounded-pill px-3 py-2 w-100">Lỗi AI</span>
                             <span th:if="${receipt.legacyStatus != 'SUCCESS' and receipt.legacyStatus != 'FAILED'}" class="badge bg-warning text-dark rounded-pill px-3 py-2 w-100">Đang xử lý</span>
                         </td>
                         <td class="text-center">
+                            <button th:if="${receiptDetails[receipt.id] != null}" type="button"
+                                    class="btn btn-sm btn-outline-secondary fw-bold px-3 rounded-pill me-1 mb-1"
+                                    data-bs-toggle="modal" th:attr="data-bs-target=${'#receiptDetail' + receipt.id}">
+                                <i class="bi bi-eye"></i> Chi tiết
+                            </button>
                             <!-- POST thường tới AdminController (trả về redirect:/admin/receipts); th:action tự thêm _csrf nếu CSRF được bật. -->
                             <form th:if="${canApprove}" method="post" class="d-inline receipt-review-form"
                                   th:action="@{/admin/receipts/approve/{id}(id=${receipt.id})}" data-review-action="Duyệt">
@@ -74,6 +110,61 @@
             <div th:replace="~{admin/layout/_pagination :: bar(${receiptsPage}, '/admin/receipts', 'receiptPage', ${pageSize})}"></div>
             </div>
         </div>
+
+        <!-- Chi tiết từng hóa đơn: AI đọc (lần đọc mới nhất) cạnh những gì người dùng đã lưu; trường khác nhau được tô vàng. -->
+        <th:block th:each="receipt : ${receipts}" th:with="d=${receiptDetails[receipt.id]}">
+            <div th:if="${d != null}" class="modal fade" th:id="${'receiptDetail' + receipt.id}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title fw-bold" th:text="${'Chi tiết hóa đơn #' + receipt.id}"></h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                        </div>
+                        <div class="modal-body">
+                            <table class="table table-bordered align-middle mb-3">
+                                <thead class="table-light">
+                                <tr><th style="width: 20%;">Trường</th><th>AI đọc</th><th>Người dùng lưu</th></tr>
+                                </thead>
+                                <tbody>
+                                <tr data-field="seller" class="detail-row" th:classappend="${d.sellerDiffers} ? 'table-warning field-differs'">
+                                    <th>Tên cửa hàng</th>
+                                    <td class="ai-value" th:text="${d.aiSeller ?: '—'}"></td>
+                                    <td class="saved-value" th:text="${d.savedTitle ?: '—'}"></td>
+                                </tr>
+                                <tr data-field="address" class="detail-row" th:classappend="${d.addressDiffers} ? 'table-warning field-differs'">
+                                    <th>Địa chỉ</th>
+                                    <td class="ai-value" th:text="${d.aiAddress ?: '—'}"></td>
+                                    <td class="saved-value" th:text="${d.savedLocation ?: '—'}"></td>
+                                </tr>
+                                <tr data-field="date" class="detail-row" th:classappend="${d.dateDiffers} ? 'table-warning field-differs'">
+                                    <th>Ngày giờ</th>
+                                    <td class="ai-value" th:text="${d.aiDateTime != null ? #temporals.format(d.aiDateTime, 'dd/MM/yyyy HH:mm') : '—'}"></td>
+                                    <td class="saved-value" th:text="${d.savedDateTime != null ? #temporals.format(d.savedDateTime, 'dd/MM/yyyy HH:mm') : '—'}"></td>
+                                </tr>
+                                <tr data-field="total" class="detail-row" th:classappend="${d.totalDiffers} ? 'table-warning field-differs'">
+                                    <th>Tổng tiền</th>
+                                    <td class="ai-value" th:text="${d.aiTotal != null ? #numbers.formatInteger(d.aiTotal, 1, 'POINT') + ' VNĐ' : '—'}"></td>
+                                    <td class="saved-value" th:text="${d.savedAmount != null ? #numbers.formatInteger(d.savedAmount, 1, 'POINT') + ' VNĐ' : '—'}"></td>
+                                </tr>
+                                </tbody>
+                            </table>
+                            <div>
+                                <span class="fw-bold me-2">Đánh giá:</span>
+                                <span th:if="${d.rating != null}">
+                                    <span class="text-warning" th:text="${#strings.repeat('★', d.rating.intValue())}"></span>
+                                    <span class="fw-bold" th:text="${#numbers.formatDecimal(d.rating, 1, 1, 'COMMA') + '/5'}"></span>
+                                </span>
+                                <span th:if="${d.rating == null}" class="text-muted">—</span>
+                            </div>
+                            <div class="mt-2">
+                                <span class="fw-bold me-2">Ghi chú đánh giá:</span>
+                                <span th:text="${#strings.isEmpty(d.reviewNote) ? '—' : d.reviewNote}" style="white-space: pre-wrap;"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </th:block>
 
     </div>
 </div>
@@ -119,7 +210,7 @@
                 "info": false,
                 "searching": false,
                 "order": [ [0, "desc"] ],
-                "columnDefs": [ { "orderable": false, "targets": [3, 5] } ],
+                "columnDefs": [ { "orderable": false, "targets": [4, 6] } ],
                 "language": { "url": "//cdn.datatables.net/plug-ins/1.13.7/i18n/vi.json" }
             });
         }

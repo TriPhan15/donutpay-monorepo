@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:finance_ai_app/widgets/inputs/date_field.dart';
+import 'package:finance_ai_app/core/utils/transaction_date_limit.dart';
 import 'package:finance_ai_app/core/constants/transaction_categories.dart';
 import 'package:finance_ai_app/l10n/app_localizations.dart';
 import 'package:finance_ai_app/models/sync_status.dart';
@@ -638,4 +640,50 @@ void main() {
       expect(height, greaterThanOrEqualTo(150));
     },
   );
+
+  group('amount and date checks', () {
+    const amountError = 'Số tiền phải lớn hơn 0.';
+
+    testWidgets('no amount error before the amount is touched', (tester) async {
+      await openForm(tester);
+
+      expect(find.text(amountError), findsNothing);
+    });
+
+    testWidgets('an amount cleared by the user shows the error under it', (
+      tester,
+    ) async {
+      await openForm(tester);
+      await typeAmount(tester, '55000');
+      expect(find.text(amountError), findsNothing);
+
+      await typeAmount(tester, '');
+
+      expect(find.text(amountError), findsOneWidget);
+    });
+
+    testWidgets('an amount of 0 shows the error under it', (tester) async {
+      await openForm(tester);
+
+      await typeAmount(tester, '0');
+
+      expect(find.text(amountError), findsOneWidget);
+    });
+
+    testWidgets('the date picker offers no day more than one day ahead', (
+      tester,
+    ) async {
+      await openForm(tester);
+
+      final lastDate = tester
+          .widget<DateField>(find.byType(DateField))
+          .lastDate;
+      expect(lastDate, isNotNull);
+      expect(
+        lastDate!.isAfter(DateTime.now().add(TransactionDateLimit.maxAhead)),
+        isFalse,
+      );
+      expect(find.text('Ngày giao dịch không được ở tương lai.'), findsNothing);
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import 'package:finance_ai_app/config/app_config.dart';
@@ -16,7 +17,9 @@ import 'package:finance_ai_app/models/receipt_detail.dart';
 import 'package:finance_ai_app/models/savings_goal.dart';
 import 'package:finance_ai_app/models/spending_analysis.dart';
 import 'package:finance_ai_app/models/transaction_model.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:finance_ai_app/main.dart';
 import 'package:finance_ai_app/screens/auth/login_page.dart';
@@ -201,8 +204,36 @@ class RemoteApiHelper {
       }
       handler.next(options);
     },
-    onError: (e, handler) => _renewSessionOn401(e, handler, client),
+    onError: (e, handler) => _onSessionError(e, handler, client),
   );
+
+  /// A request of a session refused because the account was locked ends the session at once (no refresh can help);
+  /// a 401 renews it.
+  Future<void> _onSessionError(
+    DioException e,
+    ErrorInterceptorHandler handler,
+    Dio client,
+  ) async {
+    if (!_endsLockedSession(e)) return _renewSessionOn401(e, handler, client);
+    try {
+      await _endSession(_accountLockedMessage);
+    } catch (error) {
+      // The handler must be called whatever happens: Dio would wait for it forever.
+      debugPrint(
+        'RemoteApiHelper: the locked session could not be ended: $error',
+      );
+    }
+    handler.next(e);
+  }
+
+  /// A 403 for a locked account on a request that carried the current session. Later ones find the session gone and
+  /// just pass their error on, so there is one redirect and one toast.
+  bool _endsLockedSession(DioException e) {
+    final current = SessionService.currentToken;
+    return current != null &&
+        e.requestOptions.headers[_authorizationHeader] == _bearer(current) &&
+        UserFacingError.isAccountLocked(e);
+  }
 
   /// A 401 on a request that carried a session: the session is renewed once, however many requests failed together,
   /// and the request is repeated once with the newest token. When the session cannot be renewed the request fails with
@@ -323,7 +354,9 @@ class RemoteApiHelper {
   /// the one shared renewal, so however many requests failed together there is one redirect and one toast, and the
   /// 401s that come later find no session and just pass their error on. No BuildContext: both go through the navigator
   /// key, the toast through the navigator's overlay (inserted after the login route, so it shows above it).
-  Future<void> _endSession() async {
+  Future<void> _endSession([
+    String Function(AppLocalizations loc) reason = _sessionEndedMessage,
+  ]) async {
     await SessionService.clearSession();
     navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -331,14 +364,24 @@ class RemoteApiHelper {
     );
     final overlay = navigatorKey.currentState?.overlay;
     if (overlay != null) {
-      AppToast.showOn(overlay, AppToastKind.info, _sessionEndedMessage());
+      AppToast.showOn(
+        overlay,
+        AppToastKind.info,
+        reason(_toastLocalizations()),
+      );
     }
   }
 
-  String _sessionEndedMessage() {
+  /// The texts in the language of the settings: a toast shown when a session ends has no BuildContext to read it from.
+  AppLocalizations _toastLocalizations() {
     final language = _settings?.language ?? AppLanguage.fallback;
-    return lookupAppLocalizations(language.locale).sessionEnded;
+    return lookupAppLocalizations(language.locale);
   }
+
+  static String _sessionEndedMessage(AppLocalizations loc) => loc.sessionEnded;
+
+  static String _accountLockedMessage(AppLocalizations loc) =>
+      loc.accountLocked;
 
   /// [failed] once more, marked so that it is not renewed a second time; onRequest puts the newest token on it.
   RequestOptions _repeatable(RequestOptions failed) {

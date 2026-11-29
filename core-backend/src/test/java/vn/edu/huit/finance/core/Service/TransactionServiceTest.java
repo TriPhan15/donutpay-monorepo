@@ -22,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.huit.finance.core.Exception.InvalidRequestException;
 import vn.edu.huit.finance.core.Exception.ReceiptConflictException;
 import vn.edu.huit.finance.core.Dto.AppDashboardResponseDto;
 import vn.edu.huit.finance.core.Dto.PopularVendorResponseDto;
@@ -60,7 +61,9 @@ import vn.edu.huit.finance.core.Util.SavingsContributions;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
@@ -2506,5 +2509,70 @@ class TransactionServiceTest {
         // lockWalletAndCheckCovers for a withdrawal), and the two administrator lookups are guarded by their controller.
         assertEquals(Set.of("createTransaction", "recordWalletTransfer", "lockWalletAndCheckCovers", "getPopularVendorsOf",
                 "getDashboardOf"), takingAUserId);
+    }
+
+    // ------------------------------------------------------------------------------- a transaction date in the future
+
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 9, 1, 12, 0);
+    private static final String MSG_FUTURE_DATE = "Ngày giao dịch không được ở tương lai.";
+
+    private void clockAt(LocalDateTime now) {
+        ReflectionTestUtils.setField(service, "clock", Clock.fixed(now.atZone(VIETNAM).toInstant(), VIETNAM));
+    }
+
+    @Test
+    void checkoutMoreThanOneDayInTheFutureIsRefusedBeforeTheWalletMoves() {
+        clockAt(NOW);
+        checkoutAsAlice();
+        TransactionRequestDto request = checkout(true, "150000");
+        request.setTransactionDate(NOW.plusDays(1).plusMinutes(1));
+
+        InvalidRequestException refused = assertThrows(InvalidRequestException.class, () -> service.createMyTransaction(request));
+
+        assertEquals(MSG_FUTURE_DATE, refused.getMessage());
+        assertMoney(WALLET.toPlainString(), alice.getWalletBalance());
+        verify(transactionRepo, never()).save(any());
+    }
+
+    @Test
+    void checkoutExactlyOneDayAheadIsStillAccepted() {
+        clockAt(NOW);
+        checkoutAsAlice();
+        when(categoryRepo.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
+        TransactionRequestDto request = checkout(true, "150000");
+        request.setCategoryId(FOOD_ID);
+        request.setTransactionDate(NOW.plusDays(1));
+
+        service.createMyTransaction(request);
+
+        verify(transactionRepo).save(any(Transaction.class));
+    }
+
+    @Test
+    void checkoutOfAPastDateSyncedLaterIsAccepted() {
+        clockAt(NOW.plusMonths(2));
+        checkoutAsAlice();
+        when(categoryRepo.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
+        TransactionRequestDto request = checkout(true, "150000");
+        request.setCategoryId(FOOD_ID);
+
+        service.createMyTransaction(request);
+
+        verify(transactionRepo).save(any(Transaction.class));
+    }
+
+    @Test
+    void editingTheDateToMoreThanOneDayAheadIsRefused() {
+        clockAt(NOW);
+        aliceHasOwnTransaction(new BigDecimal("100000"), true);
+        TransactionUpdateRequestDto request = update();
+        request.setTransactionDate(NOW.plusDays(2));
+
+        InvalidRequestException refused = assertThrows(InvalidRequestException.class,
+                () -> service.updateTransaction(TX_ID, request));
+
+        assertEquals(MSG_FUTURE_DATE, refused.getMessage());
+        verify(transactionRepo, never()).save(any());
     }
 }

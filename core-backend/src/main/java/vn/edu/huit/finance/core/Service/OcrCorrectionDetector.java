@@ -22,16 +22,17 @@ public class OcrCorrectionDetector {
      * 120000.00 là một), tên cửa hàng so sau khi cắt khoảng trắng và phân biệt hoa thường.
      */
     public OcrCorrectionDiff diff(ExtractedReceiptDto ai, String seller, BigDecimal total, LocalDate date) {
+        return diff(ai, seller, total, date, null);
+    }
+
+    /**
+     * Như {@link #diff(ExtractedReceiptDto, String, BigDecimal, LocalDate)}, thêm địa chỉ người dùng lưu (Transaction.location),
+     * so cùng kiểu với tên cửa hàng; địa chỉ null hoặc chỉ có khoảng trắng nghĩa là "không gửi".
+     */
+    public OcrCorrectionDiff diff(ExtractedReceiptDto ai, String seller, BigDecimal total, LocalDate date, String address) {
         List<OcrFieldCorrection> corrections = new ArrayList<>();
         List<OcrField> cleared = new ArrayList<>();
-        if (seller != null) {
-            String aiSeller = ai.getSeller() == null ? null : ai.getSeller().trim();
-            if (Objects.equals(seller.trim(), aiSeller)) {
-                cleared.add(OcrField.SELLER_NAME);
-            } else {
-                corrections.add(new OcrFieldCorrection(OcrField.SELLER_NAME, ai.getSeller(), seller.trim()));
-            }
-        }
+        compareText(OcrField.SELLER_NAME, ai.getSeller(), seller, corrections, cleared);
         if (total != null) {
             if (ai.getTotalCost() != null && ai.getTotalCost().compareTo(total) == 0) {
                 cleared.add(OcrField.TOTAL_COST);
@@ -48,7 +49,23 @@ public class OcrCorrectionDetector {
                         date.toString()));
             }
         }
+        compareText(OcrField.ADDRESS, ai.getAddress(), address == null || address.isBlank() ? null : address,
+                corrections, cleared);
         return new OcrCorrectionDiff(corrections, cleared);
+    }
+
+    /** Chữ của người dùng (đã cắt khoảng trắng, phân biệt hoa thường) so với chữ AI đọc; null là không gửi, bỏ qua. */
+    private static void compareText(OcrField field, String aiValue, String userValue,
+                                    List<OcrFieldCorrection> corrections, List<OcrField> cleared) {
+        if (userValue == null) {
+            return;
+        }
+        String aiTrimmed = aiValue == null ? null : aiValue.trim();
+        if (Objects.equals(userValue.trim(), aiTrimmed)) {
+            cleared.add(field);
+        } else {
+            corrections.add(new OcrFieldCorrection(field, aiValue, userValue.trim()));
+        }
     }
 
     private static String money(BigDecimal amount) {

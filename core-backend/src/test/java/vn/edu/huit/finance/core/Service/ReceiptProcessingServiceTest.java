@@ -16,6 +16,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.huit.finance.core.Exception.InvalidRequestException;
 import vn.edu.huit.finance.core.Document.OcrField;
+import vn.edu.huit.finance.core.Dto.AdminReceiptDetailDto;
 import vn.edu.huit.finance.core.Dto.OcrCorrectionEvent;
 import vn.edu.huit.finance.core.Dto.OcrFieldCorrection;
 import vn.edu.huit.finance.core.Dto.OcrProcessedEvent;
@@ -51,6 +52,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -512,6 +514,7 @@ class ReceiptProcessingServiceTest {
 
     private static final String FULL_SCAN = "{\"seller\": {\"seller_name\": \"Bách Hóa Xanh\", \"address\": \"12 Nguyễn Trãi, Quận 1\","
             + " \"timestamp\": \"27/05/2026 10:30\", \"total_cost\": \"245.000\", \"total_cost_number\": 245000}}";
+    private static final String FULL_SCAN_ADDRESS = "12 Nguyễn Trãi, Quận 1";
     private static final String UNREADABLE_TOTAL = "{\"seller\": {\"seller_name\": \"Highlands\", \"total_cost\": \"0\"}}";
 
     /** The one attempt a new receipt carries: the reading of the checkout, saved with the receipt by the cascade. */
@@ -606,6 +609,7 @@ class ReceiptProcessingServiceTest {
     void theRawAnswerGoesToTheMongoRawLogOnlyOnceTheCheckoutHasSavedTheTransaction() {
         Transaction transaction = transactionOf(alice);
         transaction.setAmount(new BigDecimal("245000"));
+        transaction.setLocation(FULL_SCAN_ADDRESS);
         service.attachReceipt(transaction, FULL_SCAN, null);
         // Not yet: the transaction is still being built, so it has no id to file the raw answer under.
         verifyNoInteractions(eventPublisher);
@@ -1401,11 +1405,32 @@ class ReceiptProcessingServiceTest {
     }
 
     private void checkoutWithAmount(String amount) {
+        checkoutWith(amount, FULL_SCAN_ADDRESS);
+    }
+
+    private void checkoutWith(String amount, String location) {
         Transaction transaction = transactionOf(alice);
         transaction.setAmount(new BigDecimal(amount));
+        transaction.setLocation(location);
         service.attachReceipt(transaction, FULL_SCAN, null);
         transaction.getReceipt().setId(RECEIPT_ID);
         service.recordAttachedReceipt(transaction.getReceipt(), AuditActor.of(alice));
+    }
+
+    @Test
+    void checkout_addressDiffersFromAi_publishesAddressCorrection() {
+        checkoutWith("245000", "  15 Lê Lợi, Quận 1 ");
+
+        assertEquals(List.of(new OcrCorrectionEvent(RECEIPT_ID, TRANSACTION_ID, ALICE_ID,
+                List.of(new OcrFieldCorrection(OcrField.ADDRESS, FULL_SCAN_ADDRESS, "15 Lê Lợi, Quận 1")))),
+                publishedCorrections());
+    }
+
+    @Test
+    void checkout_addressEqualsAiAfterTrim_publishesNothing() {
+        checkoutWith("245000", " " + FULL_SCAN_ADDRESS + " ");
+
+        assertTrue(publishedCorrections().isEmpty());
     }
 
     @Test
@@ -1536,5 +1561,30 @@ class ReceiptProcessingServiceTest {
         repositoryHolds(receipt("FAILED", null));
 
         assertThrows(TransactionAccessDeniedException.class, () -> service.getMyReceipt(RECEIPT_ID));
+    }
+
+    // ------------------------------------------------------------------------------------- admin receipt detail
+
+    @Test
+    void detailsOfReadTheLatestAttemptsOfThePageInOneQuery_andFallBackToTheLegacyAnswer() {
+        Receipt scanned = receipt("COMPLETED_RAW", transactionOf(alice));
+        Receipt legacy = receipt("COMPLETED_RAW", transactionOf(alice));
+        legacy.setId(RECEIPT_ID + 1);
+        ReflectionTestUtils.setField(legacy, "aiRawData", SECOND_SCAN);
+        when(attemptRepo.findLatestOfReceipts(List.of(RECEIPT_ID, RECEIPT_ID + 1))).thenReturn(List.of(
+                ReceiptProcessingAttempt.completed(scanned, 2, FULL_SCAN, null, CLIENT_DATE)));
+
+        Map<Long, AdminReceiptDetailDto> details = service.detailsOf(List.of(scanned, legacy));
+
+        assertEquals(FULL_SCAN_ADDRESS, details.get(RECEIPT_ID).getAiAddress());
+        assertEquals("Bách Hóa Xanh", details.get(RECEIPT_ID).getAiSeller());
+        assertEquals("Highlands", details.get(RECEIPT_ID + 1).getAiSeller());
+        verify(attemptRepo, times(1)).findLatestOfReceipts(any());
+    }
+
+    @Test
+    void detailsOfAnEmptyPageQueryNothing() {
+        assertTrue(service.detailsOf(List.of()).isEmpty());
+        verifyNoInteractions(attemptRepo);
     }
 }

@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -260,17 +261,63 @@ class AuthControllerBehaviourTest {
     }
 
     @Test
-    void login_lockedAccount_answers401LikeAWrongPassword_andIssuesNoToken() throws Exception {
+    void login_lockedAccountWithWrongPassword_answers401LikeAnyWrongPassword_andCountsTheFailure() throws Exception {
         // The account is deactivated (active = false): the authentication manager refuses it with DisabledException.
+        lockAliceWithPassword();
+        when(authenticationManager.authenticate(any())).thenThrow(new DisabledException("disabled"));
+
+        mockMvc.perform(login("Guess1234"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Sai email hoặc mật khẩu!"));
+
+        verify(loginAttemptService).recordFailure(eq(EMAIL), any());
+        verify(userRepository, never()).save(any());
+        verify(jwtUtil, never()).generateToken(anyString(), any());
+    }
+
+    @Test
+    void login_lockedAccountWithRightPassword_answers403AccountLocked_andDoesNotCountAFailure() throws Exception {
+        lockAliceWithPassword();
+        // Spring wraps the DisabledException of the user lookup: the answer must not depend on the exception type.
+        when(authenticationManager.authenticate(any())).thenThrow(
+                new InternalAuthenticationServiceException("locked", new DisabledException("disabled")));
+
+        mockMvc.perform(login(PASSWORD))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"))
+                .andExpect(jsonPath("$.message").value("Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên."));
+
+        verify(loginAttemptService, never()).recordFailure(any(), any());
+        verify(jwtUtil, never()).generateToken(anyString(), any());
+        assertEquals(AuditAction.AUTH_LOGIN_FAILED, theAuditRowOfTheController().entry().action());
+    }
+
+    @Test
+    void login_accountWithTheLockedRoleAndRightPassword_answers403AccountLocked() throws Exception {
+        alice.setPassword(new BCryptPasswordEncoder(4).encode(PASSWORD));
+        alice.setRole(Roles.LOCKED);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(alice));
         when(authenticationManager.authenticate(any())).thenThrow(new DisabledException("disabled"));
 
         mockMvc.perform(login(PASSWORD))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Sai email hoặc mật khẩu!"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+    }
 
-        verify(userRepository, never()).save(any());
-        verify(jwtUtil, never()).generateToken(anyString(), any());
+    @Test
+    void login_activeAccountWithWrongPassword_neverAnswersLocked() throws Exception {
+        alice.setPassword(new BCryptPasswordEncoder(4).encode(PASSWORD));
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(alice));
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+
+        mockMvc.perform(login(PASSWORD))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private void lockAliceWithPassword() {
+        alice.setPassword(new BCryptPasswordEncoder(4).encode(PASSWORD));
+        alice.setActive(false);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(alice));
     }
 
     @Test

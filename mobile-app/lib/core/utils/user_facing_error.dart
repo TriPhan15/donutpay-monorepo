@@ -15,6 +15,13 @@ class UserFacingError {
   /// its own text instead.
   static const AppLanguage serverLanguage = AppLanguage.vietnamese;
 
+  /// The `code` core-backend gives a login refused because an administrator locked the account.
+  static const String accountLockedCode = 'ACCOUNT_LOCKED';
+
+  /// How core-backend's `message` starts when it refuses a locked account: the API answers a request of an account that
+  /// was locked after signing in with 403 and this message, its `code` being only the status.
+  static const String accountLockedServerMessage = 'Tài khoản đã bị khóa';
+
   static const Set<DioExceptionType> _timeouts = {
     DioExceptionType.connectionTimeout,
     DioExceptionType.sendTimeout,
@@ -25,7 +32,8 @@ class UserFacingError {
   /// [AppLocalizations.errorServer] (core-backend puts raw exceptions there); 401 = the server's message or
   /// [unauthorizedMessage]; other 4xx = the server's message or [rejectedMessage]. The server's message is used only
   /// while [loc] is in [serverLanguage]. Anything that is not a [DioException] gets [fallback]. Unset texts default to
-  /// [AppLocalizations.errorSessionExpired] and [AppLocalizations.errorUnexpected].
+  /// [AppLocalizations.errorSessionExpired] and [AppLocalizations.errorUnexpected]. A locked account ([isAccountLocked])
+  /// is always [AppLocalizations.accountLocked].
   static String messageOf(
     Object error,
     AppLocalizations loc, {
@@ -41,6 +49,7 @@ class UserFacingError {
           : loc.errorNetwork;
     }
     if (status >= HttpStatus.internalServerError) return loc.errorServer;
+    if (isAccountLocked(error)) return loc.accountLocked;
     final serverMessage = readsServerMessages(loc)
         ? serverMessageOf(error.response?.data)
         : null;
@@ -48,6 +57,19 @@ class UserFacingError {
       return serverMessage ?? unauthorizedMessage ?? loc.errorSessionExpired;
     }
     return serverMessage ?? rejectedMessage ?? loc.errorUnexpected;
+  }
+
+  /// Whether [error] is core-backend's 403 for an account an administrator locked: the `code` of a login answer, or the
+  /// message of any other request.
+  static bool isAccountLocked(Object error) {
+    if (error is! DioException) return false;
+    final response = error.response;
+    if (response?.statusCode != HttpStatus.forbidden) return false;
+    final body = response?.data;
+    if (body is! Map) return false;
+    if (body['code'] == accountLockedCode) return true;
+    return serverMessageOf(body)?.startsWith(accountLockedServerMessage) ??
+        false;
   }
 
   /// Whether a user reading [loc] can read the messages core-backend writes (see [serverLanguage]).

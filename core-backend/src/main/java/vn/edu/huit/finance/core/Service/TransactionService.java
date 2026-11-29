@@ -32,6 +32,7 @@ import vn.edu.huit.finance.core.Entity.TransactionSortField;
 import vn.edu.huit.finance.core.Entity.User;
 import vn.edu.huit.finance.core.Exception.DuplicateReceiptException;
 import vn.edu.huit.finance.core.Exception.InsufficientBalanceException;
+import vn.edu.huit.finance.core.Exception.InvalidRequestException;
 import vn.edu.huit.finance.core.Exception.ReceiptConflictException;
 import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
 import vn.edu.huit.finance.core.Exception.SavingsLedgerException;
@@ -51,6 +52,8 @@ import vn.edu.huit.finance.core.Util.SavingsContributions;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
@@ -87,7 +90,6 @@ public class TransactionService {
     /** Below this a wallet runs low: a checkout warns its owner, and the admin dashboard lists the user. */
     public static final BigDecimal LOW_BALANCE_THRESHOLD = new BigDecimal("50000");
 
-    private static final String DEFAULT_LOCATION = "Trong ứng dụng";
     private static final String KEY_TRANSACTION_ID = "transactionId";
     private static final String KEY_FINAL_AMOUNT = "finalAmount";
     private static final String KEY_REMAINING_BALANCE = "remainingBalance";
@@ -107,6 +109,10 @@ public class TransactionService {
     private static final String MSG_RECEIPT_NO_TOTAL = "Hóa đơn chưa có tổng tiền hợp lệ nên không thể đối soát";
     private static final String MSG_USER_NOT_FOUND = "Không tìm thấy người dùng";
     private static final String MSG_DUPLICATE_RECEIPT = "Hóa đơn này có vẻ đã được lưu trước đó";
+    private static final String MSG_FUTURE_DATE = "Ngày giao dịch không được ở tương lai.";
+
+    /** How far past the server's now a transaction date may be (time zones, a phone clock a little ahead). */
+    static final Duration FUTURE_DATE_TOLERANCE = Duration.ofDays(1);
 
     /** Accents (combining marks once decomposed) and anything that is not a letter or a digit, for comparing sellers. */
     private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
@@ -150,6 +156,9 @@ public class TransactionService {
     private final ObjectProvider<MongoStandbyFailoverService> failoverServiceProvider;
     private final ObjectProvider<MongoStandbyReadService> standbyReadServiceProvider;
     private final EntityManager entityManager;
+
+    // Not injected: production uses the system clock; tests replace it to control "now".
+    private Clock clock = Clock.systemDefaultZone();
 
     public TransactionService() {
         this(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
@@ -236,6 +245,8 @@ public class TransactionService {
                 return checkoutResponse(original.get(), user);
             }
         }
+        // After the replay lookup: a retry of a checkout already recorded is still answered with the original.
+        refuseFutureDate(request.getTransactionDate(), userId);
 
         Category category = resolveCategory(request.getCategoryId(), request.getCategoryName(), request.isExpense(), user, actor);
         if (!savingsAllowed && SavingsContributions.isSavingsCategory(category)) {
@@ -313,6 +324,7 @@ public class TransactionService {
         User caller = currentUserProvider.getCurrentUser();
         Transaction transaction = findOwnedTransaction(transactionId, caller.getId());
         refuseSavingsContribution(transaction, caller.getId());
+        refuseFutureDate(request.getTransactionDate(), caller.getId());
         BigDecimal newAmount = request.getAmount() != null ? request.getAmount() : transaction.getAmount();
         boolean newExpense = request.getExpense() != null ? request.getExpense() : transaction.isExpense();
         AuditActor actor = AuditActor.of(caller);
@@ -375,7 +387,7 @@ public class TransactionService {
             transaction.setTransactionDate(request.getTransactionDate());
         }
         if (request.getLocation() != null) {
-            transaction.setLocation(request.getLocation().isBlank() ? DEFAULT_LOCATION : request.getLocation().trim());
+            transaction.setLocation(request.getLocation().isBlank() ? Transaction.DEFAULT_LOCATION : request.getLocation().trim());
         }
         if (request.getPaymentMethod() != null) {
             transaction.setPaymentMethod(request.getPaymentMethod().trim());
@@ -837,6 +849,14 @@ public class TransactionService {
     /** "; ví +20000 VNĐ" for an edit that moved the wallet, nothing for one that did not. */
     private static String walletChangeText(BigDecimal walletChange) {
         return walletChange.signum() == 0 ? "" : String.format(AUDIT_WALLET_CHANGE, sign(walletChange), walletChange.toPlainString());
+    }
+
+    /** Refuses (400) a transaction date more than {@link #FUTURE_DATE_TOLERANCE} past now; null means "not sent". */
+    private void refuseFutureDate(LocalDateTime transactionDate, Long userId) {
+        if (transactionDate != null && transactionDate.isAfter(LocalDateTime.now(clock).plus(FUTURE_DATE_TOLERANCE))) {
+            log.warn("Transaction date in the future refused, userId={}, transactionDate={}", userId, transactionDate);
+            throw new InvalidRequestException(MSG_FUTURE_DATE);
+        }
     }
 
     /**

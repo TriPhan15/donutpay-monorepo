@@ -205,6 +205,28 @@ class AdminNoSqlPageControllerTest {
     }
 
     @Test
+    void ocrFeedbacks_addressFieldIsLabelledFilterableAndCharted() throws Exception {
+        OcrFeedbackResponseDto addressRow = OcrFeedbackResponseDto.builder().id("a1").receiptId(41L).transactionId(9L)
+                .userId(3L).field(OcrField.ADDRESS.key()).aiValue("12 Nguyen Trai").expectedValue("15 Le Loi")
+                .modelVersion("donut-v5").resolved(false).reportedAt(LocalDateTime.of(2026, 10, 20, 14, 5)).build();
+        when(ocrMongoService.findFeedbacks(any(), any())).thenReturn(new PageImpl<>(List.of(addressRow)));
+        when(ocrMongoService.analytics(any(), any())).thenReturn(OcrAnalyticsResponseDto.builder()
+                .errorsByField(List.of(new FieldCount("address", 3))).errorsByModel(List.of())
+                .confidenceByMonth(List.of()).build());
+
+        String page = mockMvc.perform(get(FEEDBACKS).session(admin()).param("field", "ADDRESS"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertTrue(page.contains("<option value=\"ADDRESS\" selected=\"selected\">Địa chỉ</option>"), "filter option");
+        assertTrue(page.contains("<td>Địa chỉ</td>"), "row label");
+        assertTrue(page.contains("const fieldLabels = [\"\\u0110\\u1ECBa ch\\u1EC9\"];"), "chart label");
+        verify(ocrMongoService).findFeedbacks(
+                OcrFeedbackFilterRequestDto.builder().field(OcrField.ADDRESS).build(),
+                PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "reportedAt")));
+    }
+
+    @Test
     void mongoDown_pageShowsBanner() throws Exception {
         when(ocrMongoService.findFeedbacks(any(), any())).thenThrow(new DataAccessResourceFailureException("mongo down"));
         when(ocrMongoService.analytics(any(), any())).thenThrow(new DataAccessResourceFailureException("mongo down"));

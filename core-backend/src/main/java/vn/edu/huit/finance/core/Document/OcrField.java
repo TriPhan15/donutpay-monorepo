@@ -4,7 +4,8 @@ package vn.edu.huit.finance.core.Document;
 public enum OcrField {
     SELLER_NAME("seller_name"),
     TOTAL_COST("total_cost"),
-    RECEIPT_DATE("receipt_date");
+    RECEIPT_DATE("receipt_date"),
+    ADDRESS("address");
 
     private final String key;
 
