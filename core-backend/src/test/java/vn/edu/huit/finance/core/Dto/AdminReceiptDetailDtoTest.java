@@ -66,6 +66,18 @@ class AdminReceiptDetailDtoTest {
     }
 
     @Test
+    void fillerLocation_titleOrDefault_isNoAddressSoItDoesNotDiffer() {
+        AdminReceiptDetailDto title = AdminReceiptDetailDto.of(
+                receiptSavedAs("Circle K", "Circle K", BOUGHT_AT, "50000"), ai("Circle K", null, BOUGHT_AT, "50000"));
+        AdminReceiptDetailDto defaultLocation = AdminReceiptDetailDto.of(
+                receiptSavedAs("Circle K", Transaction.DEFAULT_LOCATION, BOUGHT_AT, "50000"),
+                ai("Circle K", null, BOUGHT_AT, "50000"));
+
+        assertFalse(title.isAddressDiffers());
+        assertFalse(defaultLocation.isAddressDiffers());
+    }
+
+    @Test
     void aReceiptWithoutTransaction_hasNoSavedSideNorRating() {
         AdminReceiptDetailDto detail = AdminReceiptDetailDto.of(new Receipt(), ai(null, null, null, null));
 

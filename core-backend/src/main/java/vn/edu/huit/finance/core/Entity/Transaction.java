@@ -108,4 +108,20 @@ public class Transaction extends BaseEntity {
     @Column(name = "source", nullable = false, length = SOURCE_MAX_LENGTH)
     private TransactionSource source = TransactionSource.NORMAL;
 
+    /** What the app saves as location when the user gave no address. */
+    public static final String DEFAULT_LOCATION = "Trong ứng dụng";
+
+    /**
+     * The address the user confirmed, or null when the location is only a filler: blank, {@link #DEFAULT_LOCATION}, or the
+     * title, which the mobile app sends when the address field is empty (same rule as its {@code address} getter).
+     */
+    public String confirmedAddress() {
+        if (location == null || location.isBlank()) {
+            return null;
+        }
+        String trimmed = location.trim();
+        boolean filler = trimmed.equals(DEFAULT_LOCATION) || (note != null && trimmed.equals(note.trim()));
+        return filler ? null : trimmed;
+    }
+
 }

@@ -215,7 +215,7 @@ public class ReceiptProcessingService {
         // The location saved with it is the address the user confirmed, compared the same way.
         Transaction carrier = receipt.getTransaction();
         OcrCorrectionDiff diff = correctionDetector.diff(ocrService.extract(firstAnswer), null, carrier.getAmount(), null,
-                carrier.getLocation());
+                carrier.confirmedAddress());
         publishCorrections(receipt, carrier.getUser().getId(), diff, false);
     }
 

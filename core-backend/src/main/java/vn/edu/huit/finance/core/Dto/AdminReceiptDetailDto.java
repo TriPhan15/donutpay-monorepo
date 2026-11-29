@@ -39,7 +39,7 @@ public class AdminReceiptDetailDto {
     public static AdminReceiptDetailDto of(Receipt receipt, ExtractedReceiptDto ai) {
         Transaction saved = receipt.getTransaction();
         String title = saved == null ? null : saved.getNote();
-        String location = saved == null ? null : saved.getLocation();
+        String location = saved == null ? null : saved.confirmedAddress();
         LocalDateTime date = saved == null ? null : saved.getTransactionDate();
         BigDecimal amount = saved == null ? null : saved.getAmount();
         return AdminReceiptDetailDto.builder()
