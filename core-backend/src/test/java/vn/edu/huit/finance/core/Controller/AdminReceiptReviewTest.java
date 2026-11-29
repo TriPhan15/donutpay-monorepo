@@ -81,6 +81,7 @@ class AdminReceiptReviewTest {
     private static final String REJECT = "/admin/receipts/reject/7";
     private static final String RECEIPT_LIST = "/admin/receipts";
     private static final String BADGE_SUCCESS = "bg-success rounded-pill px-3 py-2 w-100\">Thành công</span>";
+    private static final String BADGE_APPROVED = "bg-primary rounded-pill px-3 py-2 w-100\">Đã duyệt</span>";
     private static final String BADGE_FAILED = "bg-danger rounded-pill px-3 py-2 w-100\">Lỗi AI</span>";
     private static final String BADGE_IN_PROGRESS = "bg-warning text-dark rounded-pill px-3 py-2 w-100\">Đang xử lý</span>";
 
@@ -194,8 +195,9 @@ class AdminReceiptReviewTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         // Before the lifecycle the four read receipts would all have been stored as SUCCESS; the page must not start
-        // showing three of them as "Đang xử lý" because their status is spelled out further now.
-        assertEquals(4, occurrences(page, BADGE_SUCCESS));
+        // showing three of them as "Đang xử lý" because their status is spelled out further now. The approved one says so.
+        assertEquals(3, occurrences(page, BADGE_SUCCESS));
+        assertEquals(1, occurrences(page, BADGE_APPROVED));
         assertEquals(1, occurrences(page, BADGE_FAILED));
         assertEquals(2, occurrences(page, BADGE_IN_PROGRESS));
     }

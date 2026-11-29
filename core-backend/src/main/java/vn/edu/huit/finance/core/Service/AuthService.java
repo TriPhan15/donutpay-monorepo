@@ -191,6 +191,21 @@ public class AuthService {
     }
 
     /**
+     * True only for an account an admin has locked whose password is the one typed in. The sign-in refuses a locked account
+     * before it checks the password; this check lets it say "locked" to the owner only, never to someone guessing.
+     */
+    public boolean isLockedAccountWithRightPassword(String email, String rawPassword) {
+        if (email == null || rawPassword == null) {
+            return false;
+        }
+        return userRepository.findByEmail(email)
+                .filter(CustomUserDetailsService::isLocked)
+                .map(User::getPassword)
+                .map(hash -> passwordEncoder.matches(rawPassword, hash))
+                .orElse(false);
+    }
+
+    /**
      * Records that the user has just signed in, whatever the way (password, social provider): the time of the sign-in and
      * of the latest action, in one UPDATE of those two columns. The user was read before the password check, so saving it
      * would write back the wallet, the lock and the customer label it had then, over what another request committed

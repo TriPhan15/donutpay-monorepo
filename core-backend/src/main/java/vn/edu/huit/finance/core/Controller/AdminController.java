@@ -146,6 +146,12 @@ public class AdminController {
         return "admin/login";
     }
 
+    /** Where a signed-in non-admin is forwarded (status 403), whatever the method of the refused request. */
+    @RequestMapping("/access-denied")
+    public String showAccessDeniedPage() {
+        return "admin/access-denied";
+    }
+
 
     @GetMapping("/categories")
     public String showCategories(Model model) {

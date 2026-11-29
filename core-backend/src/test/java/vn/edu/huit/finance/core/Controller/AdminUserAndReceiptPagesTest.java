@@ -141,4 +141,39 @@ class AdminUserAndReceiptPagesTest {
 
         verify(userService, never()).listNewestFirst(any(Pageable.class));
     }
+
+    @Test
+    void anApprovedReceiptIsLabelledApproved_notSuccess() throws Exception {
+        when(receiptProcessingService.listNewestFirst(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
+                receipt(10L, "APPROVED"))));
+
+        mockMvc.perform(get("/admin/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("Đã duyệt"),
+                        not(containsString("Thành công")))));
+    }
+
+    @Test
+    void aReadReceiptNotYetApprovedIsStillLabelledSuccess() throws Exception {
+        when(receiptProcessingService.listNewestFirst(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
+                receipt(7L, "COMPLETED_RAW"))));
+
+        mockMvc.perform(get("/admin/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("Thành công"),
+                        not(containsString("Đã duyệt")))));
+    }
+
+    @Test
+    void theAccessDeniedPageOffersLogoutAndTheAdminLogin() throws Exception {
+        mockMvc.perform(get("/admin/access-denied"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/access-denied"))
+                .andExpect(content().string(allOf(
+                        containsString("Không có quyền truy cập"),
+                        containsString("action=\"/admin/logout\""),
+                        containsString("href=\"/admin/login\""))));
+    }
 }

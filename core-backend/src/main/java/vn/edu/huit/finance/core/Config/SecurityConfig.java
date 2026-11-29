@@ -80,6 +80,8 @@ public class SecurityConfig {
                         // shutdown or after its session ended) only ever follows a REQUEST dispatch these rules already let
                         // through; checking it again would try to redirect a response that is already committed.
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        // The 403 page itself: any signed-in caller, or a refused user would be refused again on it.
+                        .requestMatchers(AuditingAccessDeniedHandler.ADMIN_ACCESS_DENIED_PAGE).authenticated()
                         .requestMatchers("/admin/**").hasAuthority(Roles.ADMIN)
                         .requestMatchers("/login", "/error", "/css/**", "/js/**", "/images/**", "/uploads/**").permitAll()
                         .anyRequest().authenticated()
@@ -126,7 +128,7 @@ public class SecurityConfig {
                         })
                         .permitAll()
                 )
-                // A signed-in user who is no administrator: AUTH_ACCESS_DENIED, then the usual 403 page.
+                // A signed-in user who is no administrator: AUTH_ACCESS_DENIED, then the 403 page of the admin pages.
                 .exceptionHandling(exceptions -> exceptions
                         .accessDeniedHandler(AuditingAccessDeniedHandler.page(eventPublisher)))
                 .addFilterBefore(adminLoginLockoutFilter(), UsernamePasswordAuthenticationFilter.class)

@@ -53,10 +53,12 @@ public class AuthController {
     private static final String MSG_TOKEN_MISSING = "Thiếu token xác thực";
     private static final String MSG_LOGIN_SUCCESS = "Đăng nhập thành công";
     private static final String MSG_ACCOUNT_NOT_FOUND = "Không tìm thấy tài khoản với email này!";
+    private static final String MSG_ACCOUNT_LOCKED = "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.";
 
     private static final String AUDIT_LOGIN_SUCCESS = "Đăng nhập App Mobile bằng mật khẩu";
     private static final String AUDIT_LOGIN_FAILED = "Sai thông tin đăng nhập hoặc tài khoản không dùng được";
     private static final String AUDIT_LOCKED_ATTEMPT = "Tài khoản hoặc IP đang bị khóa vẫn gửi lệnh đăng nhập";
+    private static final String AUDIT_LOGIN_ACCOUNT_LOCKED = "Đăng nhập đúng mật khẩu nhưng tài khoản đã bị quản trị viên khóa";
     private static final String AUDIT_LOCK_TRIGGERED = "Khóa đăng nhập 15 phút sau quá nhiều lần nhập sai (brute-force)";
     private static final String AUDIT_SOCIAL_LOGIN_SUCCESS = "Đăng nhập App Mobile qua %s";
     private static final String AUDIT_SOCIAL_LOGIN_FAILED = "Đăng nhập qua %s thất bại";
@@ -127,6 +129,12 @@ public class AuthController {
             publishLoginRefusal(AuditAction.AUTH_LOGIN_LOCKED, email, AUDIT_LOCKED_ATTEMPT);
             return ResponseEntity.status(429).body(java.util.Map.of("message", "Tài khoản hoặc IP của bạn đang bị tạm khóa 15 phút do nhập sai quá 5 lần!"));
         } catch (org.springframework.security.core.AuthenticationException e) {
+            // Admin-locked account, right password: say so, and do not count it toward the 5-try lockout.
+            if (authService.isLockedAccountWithRightPassword(email, password)) {
+                publishLoginRefusal(AuditAction.AUTH_LOGIN_FAILED, email, AUDIT_LOGIN_ACCOUNT_LOCKED);
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(java.util.Map.of(
+                        "code", TokenRejection.ACCOUNT_LOCKED.name(), "message", MSG_ACCOUNT_LOCKED));
+            }
             loginAttemptService.recordFailure(email, ipAddress);
             try {
                 loginAttemptService.assertLoginAllowed(email, ipAddress);

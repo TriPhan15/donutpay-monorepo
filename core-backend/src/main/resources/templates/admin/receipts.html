@@ -47,7 +47,8 @@
                             <span th:unless="${receipt.imageUrl != null and (#strings.startsWith(#strings.toLowerCase(receipt.imageUrl), 'https://') or #strings.startsWith(#strings.toLowerCase(receipt.imageUrl), 'http://'))}" class="text-muted small badge bg-light text-dark">Chưa có ảnh</span>
                         </td>
                         <td class="text-center">
-                            <span th:if="${receipt.legacyStatus == 'SUCCESS'}" class="badge bg-success rounded-pill px-3 py-2 w-100">Thành công</span>
+                            <span th:if="${T(vn.edu.huit.finance.core.Entity.ReceiptStatus).APPROVED.matches(receipt.status)}" class="badge bg-primary rounded-pill px-3 py-2 w-100">Đã duyệt</span>
+                            <span th:if="${receipt.legacyStatus == 'SUCCESS' and !T(vn.edu.huit.finance.core.Entity.ReceiptStatus).APPROVED.matches(receipt.status)}" class="badge bg-success rounded-pill px-3 py-2 w-100">Thành công</span>
                             <span th:if="${receipt.legacyStatus == 'FAILED'}" class="badge bg-danger rounded-pill px-3 py-2 w-100">Lỗi AI</span>
                             <span th:if="${receipt.legacyStatus != 'SUCCESS' and receipt.legacyStatus != 'FAILED'}" class="badge bg-warning text-dark rounded-pill px-3 py-2 w-100">Đang xử lý</span>
                         </td>
