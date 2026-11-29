@@ -162,4 +162,28 @@ class OcrServiceTest {
         assertNull(result.getSeller());
         assertNull(result.getAddress());
     }
+
+    @Test
+    void addressAndDateMissingFromTheSellerBlockAreTakenFromTheNormalizedBlock() {
+        String raw = "{\"seller\": {\"seller_name\": \"CIRCLE K\", \"timestamp\": \"Tue 20 Oct 2026 16:59:27\","
+                + " \"total_cost_number\": 13000},"
+                + " \"normalized\": {\"address\": {\"value\": \"160 Bùi Thị Xuân\", \"valid\": false},"
+                + " \"timestamp\": {\"value\": \"Tue 20 Oct 2026 16:59:27\", \"iso\": \"2026-10-20T16:59:27\"}}}";
+
+        ExtractedReceiptDto result = ocr.extract(raw);
+
+        assertEquals("160 Bùi Thị Xuân", result.getAddress());
+        assertEquals(LocalDateTime.of(2026, 10, 20, 16, 59, 27), result.getTimestamp());
+    }
+
+    @Test
+    void theSellerBlockWinsOverTheNormalizedBlock() {
+        String raw = "{\"seller\": {\"address\": \"12 Nguyễn Trãi\", \"timestamp\": \"05/11/2026 09:15\"},"
+                + " \"normalized\": {\"address\": {\"value\": \"khác\"}, \"timestamp\": {\"iso\": \"2026-01-01T00:00:00\"}}}";
+
+        ExtractedReceiptDto result = ocr.extract(raw);
+
+        assertEquals("12 Nguyễn Trãi", result.getAddress());
+        assertEquals(LocalDateTime.of(2026, 11, 5, 9, 15), result.getTimestamp());
+    }
 }

@@ -36,6 +36,10 @@ public class OcrService {
     private static final String KEY_TOTAL_NUMBER = "total_cost_number";
     private static final String KEY_TOTAL_TEXT = "total_cost";
     private static final String NULL_LITERAL = "null";
+    /** ai-service's regex post-processing block: per field {raw, value, valid}, plus "iso" for the timestamp. */
+    private static final String KEY_NORMALIZED_NODE = "normalized";
+    private static final String KEY_NORMALIZED_VALUE = "value";
+    private static final String KEY_NORMALIZED_ISO = "iso";
 
     /** The columns behind seller and address are varchar(255); the AI sometimes produces pages of noise. */
     static final int MAX_TEXT_LENGTH = 255;
@@ -76,10 +80,17 @@ public class OcrService {
         JsonNode seller = root.path(KEY_SELLER_NODE);
         JsonNode fields = seller.isObject() ? seller : root;
 
+        // DONUT sometimes leaves a field out of "seller" (Circle K 2026 puts the address inside seller_name) or writes a
+        // date this parser does not know ("Tue 20 Oct 2026"); the post-processed block then still has it, as the app shows.
+        JsonNode normalized = root.path(KEY_NORMALIZED_NODE);
+        String address = cleanText(fields.path(KEY_ADDRESS));
+        LocalDateTime timestamp = parseTimestamp(cleanText(fields.path(KEY_TIMESTAMP)));
         ExtractedReceiptDto extracted = ExtractedReceiptDto.builder()
                 .seller(cleanText(fields.path(KEY_SELLER_NAME)))
-                .address(cleanText(fields.path(KEY_ADDRESS)))
-                .timestamp(parseTimestamp(cleanText(fields.path(KEY_TIMESTAMP))))
+                .address(address != null ? address
+                        : cleanText(normalized.path(KEY_ADDRESS).path(KEY_NORMALIZED_VALUE)))
+                .timestamp(timestamp != null ? timestamp
+                        : parseTimestamp(cleanText(normalized.path(KEY_TIMESTAMP).path(KEY_NORMALIZED_ISO))))
                 .totalCost(readTotal(fields))
                 .build();
         log.info("Receipt fields read: seller={}, address={}, timestamp={}, totalCost={}",
