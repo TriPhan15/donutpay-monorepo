@@ -252,4 +252,24 @@ class ReceiptProcessingAttemptRepositoryTest {
 
         assertEquals(1, attemptRows(), "the receipt of the transaction still has its own");
     }
+
+    @Test
+    void theLatestReadingOfEachReceiptIsFoundInOneStatement() {
+        entityManager.persist(retryOf(receipt, 2, null));
+        entityManager.persist(retryOf(receipt, 3, null));
+        entityManager.persist(retryOf(other, 1, null));
+        forgetLoadedEntities();
+
+        List<ReceiptProcessingAttempt> latest = attemptRepository.findLatestOfReceipts(List.of(receipt.getId(), other.getId()));
+
+        assertEquals(1, statistics().getPrepareStatementCount());
+        assertEquals(2, latest.size());
+        assertTrue(latest.stream().anyMatch(a -> a.getReceipt().getId().equals(receipt.getId()) && a.getAttemptNumber() == 3));
+        assertTrue(latest.stream().anyMatch(a -> a.getReceipt().getId().equals(other.getId()) && a.getAttemptNumber() == 1));
+    }
+
+    @Test
+    void aReceiptWithoutReadingsHasNoLatestOne() {
+        assertTrue(attemptRepository.findLatestOfReceipts(List.of(other.getId())).isEmpty());
+    }
 }

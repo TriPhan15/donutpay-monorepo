@@ -85,7 +85,8 @@ public class AdminNoSqlPageController {
     private static final Map<String, String> FIELD_LABELS = Map.of(
             OcrField.SELLER_NAME.key(), "Tên cửa hàng",
             OcrField.TOTAL_COST.key(), "Tổng tiền",
-            OcrField.RECEIPT_DATE.key(), "Ngày hóa đơn");
+            OcrField.RECEIPT_DATE.key(), "Ngày hóa đơn",
+            OcrField.ADDRESS.key(), "Địa chỉ");
 
     private final OcrMongoService ocrMongoService;
     private final SpendingLeaderboardService leaderboardService;

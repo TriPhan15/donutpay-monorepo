@@ -14,7 +14,7 @@ public class OcrFeedbackResponseDto {
     private Long receiptId;
     private Long transactionId;
     private Long userId;
-    /** Khóa của {@code OcrField}: seller_name, total_cost hoặc receipt_date. */
+    /** Khóa của {@code OcrField}: seller_name, total_cost, receipt_date hoặc address. */
     private String field;
     private String aiValue;
     private String expectedValue;

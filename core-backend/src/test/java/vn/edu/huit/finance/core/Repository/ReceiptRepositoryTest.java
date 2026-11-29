@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.test.util.ReflectionTestUtils;
+import vn.edu.huit.finance.core.Dto.StoreRatingDto;
 import vn.edu.huit.finance.core.Entity.Category;
 import vn.edu.huit.finance.core.Entity.Receipt;
 import vn.edu.huit.finance.core.Entity.ReceiptErrorCode;
@@ -354,5 +355,45 @@ class ReceiptRepositoryTest {
         for (int i = 1; i < page.size(); i++) {
             assertFalse(page.get(i - 1).getCreatedAt().isBefore(page.get(i).getCreatedAt()), "newest first");
         }
+    }
+
+    // ------------------------------------------------------------------------------------------ rated stores (admin)
+
+    private void ratedReceipt(String vendor, String rating) {
+        Receipt receipt = new Receipt();
+        receipt.setVendorName(vendor);
+        Transaction transaction = transactionOf(carrier.getUser(), carrier.getCategory());
+        transaction.setRating(rating == null ? null : new BigDecimal(rating));
+        transaction.setReceipt(receipt);
+        entityManager.persist(transaction);
+    }
+
+    @Test
+    void ratedStoresAreGroupedByVendorMostRatedFirstWithTheirAverage_inOneStatement() {
+        ratedReceipt("Phúc Long", "3.5");
+        ratedReceipt("Highlands", "4.0");
+        ratedReceipt("Highlands", "5.0");
+        ratedReceipt("Circle K", null);
+        forgetLoadedEntities();
+
+        List<StoreRatingDto> stores = receiptRepository.findRatedStores(PageRequest.of(0, 5));
+
+        assertEquals(List.of(new StoreRatingDto("Highlands", 2L, 4.5), new StoreRatingDto("Phúc Long", 1L, 3.5)), stores);
+        assertEquals(1, statistics().getPrepareStatementCount());
+    }
+
+    @Test
+    void ratedStoresAreLimitedByThePage() {
+        ratedReceipt("Phúc Long", "3.5");
+        ratedReceipt("Highlands", "4.0");
+        ratedReceipt("Highlands", "5.0");
+
+        assertEquals(List.of("Highlands"), receiptRepository.findRatedStores(PageRequest.of(0, 1)).stream()
+                .map(StoreRatingDto::getStoreName).toList());
+    }
+
+    @Test
+    void noRatingMeansNoRatedStore() {
+        assertTrue(receiptRepository.findRatedStores(PageRequest.of(0, 5)).isEmpty());
     }
 }

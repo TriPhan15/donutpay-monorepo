@@ -168,6 +168,8 @@ public class AdminController {
         Page<Receipt> receiptsPage = receiptProcessingService.listNewestFirst(
                 PageRequest.of(Math.max(receiptPage, 0), normalizePageSize(size)));
         model.addAttribute("receipts", receiptsPage.getContent());
+        model.addAttribute("receiptDetails", receiptProcessingService.detailsOf(receiptsPage.getContent()));
+        model.addAttribute("ratedStores", receiptProcessingService.topRatedStores());
         model.addAttribute("receiptsPage", receiptsPage);
         model.addAttribute("pageSize", normalizePageSize(size));
         return "admin/receipts";

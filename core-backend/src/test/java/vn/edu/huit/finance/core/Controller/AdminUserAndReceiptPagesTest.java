@@ -10,7 +10,11 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
+import vn.edu.huit.finance.core.Dto.AdminReceiptDetailDto;
+import vn.edu.huit.finance.core.Dto.ExtractedReceiptDto;
+import vn.edu.huit.finance.core.Dto.StoreRatingDto;
 import vn.edu.huit.finance.core.Entity.Receipt;
+import vn.edu.huit.finance.core.Entity.Transaction;
 import vn.edu.huit.finance.core.Entity.User;
 import vn.edu.huit.finance.core.Repository.AppReviewRepository;
 import vn.edu.huit.finance.core.Repository.CampaignRepository;
@@ -32,7 +36,9 @@ import vn.edu.huit.finance.core.Service.TransactionService;
 import vn.edu.huit.finance.core.Service.UserService;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
@@ -175,5 +181,84 @@ class AdminUserAndReceiptPagesTest {
                         containsString("Không có quyền truy cập"),
                         containsString("action=\"/admin/logout\""),
                         containsString("href=\"/admin/login\""))));
+    }
+
+    // ------------------------------------------------------------------------------------- ratings and receipt detail
+
+    private static Receipt ratedReceipt(long id, String rating, String reviewNote) {
+        Receipt receipt = receipt(id, "COMPLETED_RAW");
+        Transaction transaction = new Transaction();
+        transaction.setNote("Highlands Coffee");
+        transaction.setLocation("12 Nguyễn Trãi");
+        transaction.setTransactionDate(LocalDateTime.of(2026, 11, 28, 9, 15));
+        transaction.setAmount(new BigDecimal("120000"));
+        transaction.setRating(rating == null ? null : new BigDecimal(rating));
+        transaction.setReviewNote(reviewNote);
+        receipt.setTransaction(transaction);
+        return receipt;
+    }
+
+    @Test
+    void theReceiptsPageShowsTheRatingAndTheEscapedReviewNote_orADashWithoutOne() throws Exception {
+        String longNote = "Phục vụ nhanh <b>ngon</b>, nhân viên thân thiện và quán sạch sẽ thoáng mát";
+        when(receiptProcessingService.listNewestFirst(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
+                ratedReceipt(7L, "4.5", longNote), ratedReceipt(8L, null, null))));
+
+        mockMvc.perform(get("/admin/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("<th style=\"width: 15%;\">Đánh giá</th>"),
+                        containsString("★★★★</span>"),
+                        containsString("4,5/5"),
+                        // Cắt ngắn trong ô, đủ câu trong title, và không thẻ HTML nào của người dùng được thực thi.
+                        containsString("title=\"Phục vụ nhanh &lt;b&gt;ngon&lt;/b&gt;, nhân viên thân thiện và quán sạch sẽ thoáng mát\""),
+                        containsString(">Phục vụ nhanh &lt;b&gt;ngon&lt;/b&gt;, nhân viên ...</div>"),
+                        not(containsString("<b>ngon</b>")),
+                        containsString("<span class=\"text-muted\">—</span>"))));
+    }
+
+    @Test
+    void theReceiptsPageListsTheRatedStoresWithTheirAverage() throws Exception {
+        when(receiptProcessingService.listNewestFirst(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(receiptProcessingService.topRatedStores()).thenReturn(List.of(new StoreRatingDto("Highlands", 3L, 4.33)));
+
+        mockMvc.perform(get("/admin/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("Cửa hàng được đánh giá"),
+                        containsString("Highlands"),
+                        containsString(">4,3</span>/5"),
+                        containsString("3 lượt"))));
+    }
+
+    @Test
+    void theReceiptDetailPutsTheFourAiFieldsNextToTheFourSavedOnesAndMarksTheDifferingOnes() throws Exception {
+        Receipt receipt = ratedReceipt(7L, "5.0", "Rất ngon");
+        ExtractedReceiptDto ai = ExtractedReceiptDto.builder().seller("Highlands").address("12 Nguyễn Trãi")
+                .timestamp(LocalDateTime.of(2026, 11, 28, 9, 15)).totalCost(new BigDecimal("125000")).build();
+        when(receiptProcessingService.listNewestFirst(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(receipt)));
+        when(receiptProcessingService.detailsOf(List.of(receipt))).thenReturn(Map.of(7L, AdminReceiptDetailDto.of(receipt, ai)));
+
+        mockMvc.perform(get("/admin/receipts"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("data-bs-target=\"#receiptDetail7\""),
+                        containsString("id=\"receiptDetail7\""),
+                        // AI đọc
+                        containsString("<td class=\"ai-value\">Highlands</td>"),
+                        containsString("<td class=\"ai-value\">12 Nguyễn Trãi</td>"),
+                        containsString("<td class=\"ai-value\">28/11/2026 09:15</td>"),
+                        containsString("<td class=\"ai-value\">125.000 VNĐ</td>"),
+                        // Người dùng lưu
+                        containsString("<td class=\"saved-value\">Highlands Coffee</td>"),
+                        containsString("<td class=\"saved-value\">12 Nguyễn Trãi</td>"),
+                        containsString("<td class=\"saved-value\">28/11/2026 09:15</td>"),
+                        containsString("<td class=\"saved-value\">120.000 VNĐ</td>"),
+                        // Tên và tổng tiền khác nhau thì được tô; địa chỉ và ngày giờ trùng nhau thì không.
+                        containsString("<tr data-field=\"seller\" class=\"detail-row table-warning field-differs\">"),
+                        containsString("<tr data-field=\"total\" class=\"detail-row table-warning field-differs\">"),
+                        containsString("<tr data-field=\"address\" class=\"detail-row\">"),
+                        containsString("<tr data-field=\"date\" class=\"detail-row\">"),
+                        containsString("Rất ngon"))));
     }
 }

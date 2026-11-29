@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.edu.huit.finance.core.Entity.ReceiptProcessingAttempt;
 
+import java.util.Collection;
 import java.util.List;
 
 /** The readings of receipts. Insert and read only: an attempt is never updated, and it is deleted only with its receipt. */
@@ -19,4 +20,9 @@ public interface ReceiptProcessingAttemptRepository extends JpaRepository<Receip
 
     /** Every reading of the receipt, oldest first. */
     List<ReceiptProcessingAttempt> findByReceiptIdOrderByAttemptNumberAsc(Long receiptId);
+
+    /** The latest reading of each of these receipts, in one query (the admin receipts page); a receipt without one is absent. */
+    @Query("SELECT a FROM ReceiptProcessingAttempt a WHERE a.receipt.id IN :receiptIds AND a.attemptNumber = " +
+           "(SELECT MAX(b.attemptNumber) FROM ReceiptProcessingAttempt b WHERE b.receipt.id = a.receipt.id)")
+    List<ReceiptProcessingAttempt> findLatestOfReceipts(@Param("receiptIds") Collection<Long> receiptIds);
 }
