@@ -11,6 +11,7 @@ import 'package:finance_ai_app/services/session_service.dart';
 import 'package:finance_ai_app/repositories/app_repository.dart';
 import 'package:finance_ai_app/screens/budget/budget_screen.dart';
 import 'package:finance_ai_app/screens/ledger/add_transaction_page.dart';
+import 'package:finance_ai_app/screens/ledger/transaction_detail_page.dart';
 import 'package:finance_ai_app/screens/notifications/notification_screen.dart';
 import 'package:finance_ai_app/screens/dashboard/widgets/home_header_band.dart';
 import 'package:finance_ai_app/widgets/common/app_state_view.dart';
@@ -309,6 +310,7 @@ class DashboardPageState extends State<DashboardPage>
                     child: HomeRecentCard(
                       transactions: _recentTransactions,
                       onOpenTransaction: widget.onOpenTransaction,
+                      onOpenLocalTransaction: _openLocalTransaction,
                       onSeeAll: MainTabs.opener(MainTab.ledger),
                       onAddTransaction: _openAddTransaction,
                     ),
@@ -329,6 +331,15 @@ class DashboardPageState extends State<DashboardPage>
     ).then((_) {
       if (mounted) _load();
     });
+  }
+
+  /// A row not yet sent has no server id: show it on its own page (resend lives there) and reload on a change.
+  Future<void> _openLocalTransaction(TransactionModel tx) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => TransactionDetailPage(transaction: tx)),
+    );
+    if (changed == true && mounted) _load();
   }
 
   // The list refreshes through dataChangedNotifier once the transaction is saved, as from the Ledger.

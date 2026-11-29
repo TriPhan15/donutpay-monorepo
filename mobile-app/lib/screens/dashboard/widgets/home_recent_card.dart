@@ -13,6 +13,7 @@ class HomeRecentCard extends StatelessWidget {
     super.key,
     required this.transactions,
     this.onOpenTransaction,
+    this.onOpenLocalTransaction,
     this.onSeeAll,
     required this.onAddTransaction,
   });
@@ -21,21 +22,29 @@ class HomeRecentCard extends StatelessWidget {
 
   final List<TransactionModel> transactions;
 
-  /// Shows a transaction by its server id; a row still waiting to be sent has none and does not open.
+  /// Shows a transaction by its server id.
   final ValueChanged<int>? onOpenTransaction;
+
+  /// Opens a row still waiting on the device (no server id), e.g. to resend it.
+  final ValueChanged<TransactionModel>? onOpenLocalTransaction;
 
   /// Opens the statistics tab; the link is left out when null.
   final VoidCallback? onSeeAll;
   final VoidCallback onAddTransaction;
 
-  /// A row opens by its server id; one still waiting to be sent has none and does not open.
+  /// A row opens by its server id; one still waiting to be sent opens as the transaction itself.
   Widget _row(TransactionModel tx) {
+    return TransactionRow(transaction: tx, onTap: _tapFor(tx));
+  }
+
+  VoidCallback? _tapFor(TransactionModel tx) {
     final serverId = int.tryParse(tx.id ?? '');
-    final open = onOpenTransaction;
-    return TransactionRow(
-      transaction: tx,
-      onTap: serverId == null || open == null ? null : () => open(serverId),
-    );
+    final openServer = onOpenTransaction;
+    final openLocal = onOpenLocalTransaction;
+    if (serverId != null) {
+      return openServer == null ? null : () => openServer(serverId);
+    }
+    return openLocal == null ? null : () => openLocal(tx);
   }
 
   @override
