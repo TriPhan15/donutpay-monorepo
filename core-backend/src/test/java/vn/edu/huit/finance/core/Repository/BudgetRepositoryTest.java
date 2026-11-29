@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BudgetRepositoryTest {
 
     private static final LocalDate SEPTEMBER = LocalDate.of(2026, 9, 1);
+    private static final LocalDate SEPTEMBER_FIRST_WEEK_END = SEPTEMBER.plusDays(6);
 
     @Autowired private BudgetRepository budgetRepository;
     @Autowired private TestEntityManager entityManager;
@@ -178,30 +179,73 @@ class BudgetRepositoryTest {
         assertEquals(6, budgetRepository.count());
     }
 
+    // Each persisted budget covers SEPTEMBER to SEPTEMBER_FIRST_WEEK_END, 01/09 to 07/09 (newBudget ends six days later).
+
     @Test
-    void existsQueries_matchOnUserCategoryPeriodTypeAndStartDate_includingTheAllCategoriesKey() {
-        Budget forFood = persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
+    void existsOverlapping_matchesOnUserCategoryAndPeriodType_includingTheAllCategoriesKey() {
+        persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
         persistBudget(alice, null, BudgetPeriodType.WEEK, SEPTEMBER);
 
-        assertTrue(budgetRepository.existsDuplicate(
-                alice.getId(), food.getId(), BudgetPeriodType.MONTH, SEPTEMBER));
-        assertTrue(budgetRepository.existsDuplicate(
-                alice.getId(), Budget.categoryKeyOf(null), BudgetPeriodType.WEEK, SEPTEMBER));
-        assertFalse(budgetRepository.existsDuplicate(
-                alice.getId(), transport.getId(), BudgetPeriodType.MONTH, SEPTEMBER));
-        assertFalse(budgetRepository.existsDuplicate(
-                bob.getId(), food.getId(), BudgetPeriodType.MONTH, SEPTEMBER));
-        // Same user and category, but a different start date or period type: not a duplicate.
-        assertFalse(budgetRepository.existsDuplicate(
-                alice.getId(), food.getId(), BudgetPeriodType.MONTH, SEPTEMBER.plusMonths(1)));
-        assertFalse(budgetRepository.existsDuplicate(
-                alice.getId(), food.getId(), BudgetPeriodType.WEEK, SEPTEMBER));
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER, SEPTEMBER_FIRST_WEEK_END));
+        assertTrue(budgetRepository.existsOverlapping(alice.getId(), Budget.categoryKeyOf(null), BudgetPeriodType.WEEK,
+                SEPTEMBER, SEPTEMBER_FIRST_WEEK_END));
+        assertFalse(budgetRepository.existsOverlapping(alice.getId(), transport.getId(), BudgetPeriodType.MONTH,
+                SEPTEMBER, SEPTEMBER_FIRST_WEEK_END));
+        assertFalse(overlapsFoodMonth(bob, SEPTEMBER, SEPTEMBER_FIRST_WEEK_END));
+    }
 
-        // "Excluding id" is what lets a budget be updated without clashing with itself.
-        assertFalse(budgetRepository.existsDuplicateExcluding(
-                alice.getId(), food.getId(), BudgetPeriodType.MONTH, SEPTEMBER, forFood.getId()));
-        assertTrue(budgetRepository.existsDuplicateExcluding(
-                alice.getId(), food.getId(), BudgetPeriodType.MONTH, SEPTEMBER, forFood.getId() + 1000));
+    @Test
+    void existsOverlapping_ignoresAnotherPeriodTypeOfTheSameCategory() {
+        persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
+
+        // A WEEK budget may run inside a MONTH budget of the same category.
+        assertFalse(budgetRepository.existsOverlapping(alice.getId(), food.getId(), BudgetPeriodType.WEEK,
+                SEPTEMBER, SEPTEMBER_FIRST_WEEK_END));
+    }
+
+    @Test
+    void existsOverlapping_isTrueForAPartialOverlapAContainedRangeAndASharedDay() {
+        persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
+
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER.plusDays(3), SEPTEMBER.plusDays(20)));
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER.minusDays(10), SEPTEMBER.plusDays(2)));
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER.plusDays(2), SEPTEMBER.plusDays(4)));
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER.minusDays(5), SEPTEMBER.plusDays(30)));
+        // Ranges are inclusive: ending on the first day, or starting on the last day, is one day in common.
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER.minusDays(5), SEPTEMBER));
+        assertTrue(overlapsFoodMonth(alice, SEPTEMBER_FIRST_WEEK_END, SEPTEMBER_FIRST_WEEK_END.plusDays(5)));
+    }
+
+    @Test
+    void existsOverlapping_isFalseForRangesThatOnlyTouch() {
+        persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
+
+        assertFalse(overlapsFoodMonth(alice, SEPTEMBER.minusDays(7), SEPTEMBER.minusDays(1)));
+        assertFalse(overlapsFoodMonth(alice, SEPTEMBER_FIRST_WEEK_END.plusDays(1), SEPTEMBER_FIRST_WEEK_END.plusDays(7)));
+    }
+
+    @Test
+    void existsOverlappingExcluding_letsABudgetBeUpdatedWithoutClashingWithItself() {
+        Budget forFood = persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
+
+        assertFalse(budgetRepository.existsOverlappingExcluding(alice.getId(), food.getId(), BudgetPeriodType.MONTH,
+                SEPTEMBER.plusDays(1), SEPTEMBER.plusDays(10), forFood.getId()));
+        assertTrue(budgetRepository.existsOverlappingExcluding(alice.getId(), food.getId(), BudgetPeriodType.MONTH,
+                SEPTEMBER.plusDays(1), SEPTEMBER.plusDays(10), forFood.getId() + 1000));
+    }
+
+    @Test
+    void existsOverlappingExcluding_stillSeesAnotherOverlappingBudget() {
+        Budget first = persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER);
+        persistBudget(alice, food, BudgetPeriodType.MONTH, SEPTEMBER.plusMonths(1));
+
+        // Moving the first budget onto the second one's range is refused.
+        assertTrue(budgetRepository.existsOverlappingExcluding(alice.getId(), food.getId(), BudgetPeriodType.MONTH,
+                SEPTEMBER.plusMonths(1).plusDays(2), SEPTEMBER.plusMonths(1).plusDays(5), first.getId()));
+    }
+
+    private boolean overlapsFoodMonth(User owner, LocalDate startDate, LocalDate endDate) {
+        return budgetRepository.existsOverlapping(owner.getId(), food.getId(), BudgetPeriodType.MONTH, startDate, endDate);
     }
 
     @Test

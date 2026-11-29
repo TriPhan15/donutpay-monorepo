@@ -35,7 +35,6 @@ import vn.edu.huit.finance.core.Exception.InvalidImageUrlException;
 import vn.edu.huit.finance.core.Exception.InvalidRequestException;
 import vn.edu.huit.finance.core.Exception.ReceiptConflictException;
 import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
-import vn.edu.huit.finance.core.Exception.TransactionAccessDeniedException;
 import vn.edu.huit.finance.core.Repository.ReceiptProcessingAttemptRepository;
 import vn.edu.huit.finance.core.Repository.ReceiptRepository;
 import vn.edu.huit.finance.core.Security.CurrentUserProvider;
@@ -105,7 +104,6 @@ public class ReceiptProcessingService {
     static final int TOP_RATED_STORES_LIMIT = 5;
 
     private static final String MSG_RECEIPT_NOT_FOUND = "Không tìm thấy hóa đơn";
-    private static final String MSG_RECEIPT_FORBIDDEN = "Bạn không có quyền thao tác trên hóa đơn này";
     private static final String MSG_FEEDBACK_NOT_FAILED = "Chỉ có thể gửi yêu cầu xem xét cho các hóa đơn bị lỗi (FAILED)";
     private static final String MSG_AMOUNT_INVALID = "Số tiền điều chỉnh phải lớn hơn 0";
     private static final String MSG_DATE_INVALID = "Ngày trên hóa đơn không hợp lệ";
@@ -661,7 +659,10 @@ public class ReceiptProcessingService {
         }
     }
 
-    /** A receipt that does not exist is a 404, one that exists but is somebody else's (or nobody's) a 403. */
+    /**
+     * A receipt that does not exist and one that is somebody else's (or nobody's) are the same 404, like a budget: the
+     * answer never reveals that the id exists.
+     */
     private Receipt findOwnedReceipt(Long receiptId, Long userId) {
         Receipt receipt = receiptRepo.findDetailedById(receiptId).orElseThrow(() -> {
             log.warn("Receipt not found, userId={}, receiptId={}", userId, receiptId);
@@ -674,8 +675,8 @@ public class ReceiptProcessingService {
     /** The receipt's owner column decides (A7), whether or not a transaction carries it; a receipt without one is nobody's. */
     private static void requireOwner(Receipt receipt, Long userId) {
         if (!Objects.equals(receipt.ownerId(), userId) || userId == null) {
-            log.warn("Receipt access denied, userId={}, receiptId={}", userId, receipt.getId());
-            throw new TransactionAccessDeniedException(MSG_RECEIPT_FORBIDDEN);
+            log.warn("Receipt not owned by the caller, answered as not found, userId={}, receiptId={}", userId, receipt.getId());
+            throw new ReceiptNotFoundException(MSG_RECEIPT_NOT_FOUND);
         }
     }
 }

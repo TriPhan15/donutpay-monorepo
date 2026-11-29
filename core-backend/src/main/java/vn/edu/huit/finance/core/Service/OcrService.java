@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import vn.edu.huit.finance.core.Dto.ExtractedReceiptDto;
+import vn.edu.huit.finance.core.Util.DateBounds;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -44,7 +45,7 @@ public class OcrService {
     /** The columns behind seller and address are varchar(255); the AI sometimes produces pages of noise. */
     static final int MAX_TEXT_LENGTH = 255;
     /** A year outside this range is a misread digit, not a purchase date. */
-    static final int MIN_YEAR = 2000;
+    static final int MIN_YEAR = DateBounds.MIN_YEAR;
     static final int MAX_YEAR = 2100;
     /** A total above this is a misread too (one trillion VND). */
     static final BigDecimal MAX_TOTAL = new BigDecimal("1000000000000");

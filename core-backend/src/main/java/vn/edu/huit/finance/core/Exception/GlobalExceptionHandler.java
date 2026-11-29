@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -61,9 +62,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Object handleValidationExceptions(MethodArgumentNotValidException ex, HttpServletRequest request) {
-        String errorMessage = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getDefaultMessage())
-                .collect(Collectors.joining(", "));
+        // A @Valid @ModelAttribute query (GET /api/transactions/search?page=abc) also lands here, not only a JSON body.
+        String errorMessage = fieldErrorsText(ex.getBindingResult());
 
         if (isJsonRequest(request)) {
             return ResponseEntity.badRequest().body(ApiResponse.<String>builder()
@@ -78,13 +78,17 @@ public class GlobalExceptionHandler {
     // (a JSON body) is a subclass and keeps its own handler above.
     @ExceptionHandler(BindException.class)
     public Object handleBindException(BindException ex, HttpServletRequest request) {
-        // A value that did not even convert ("abc" for a number) gets a short text of ours, not Spring's class names.
-        String errorMessage = ex.getBindingResult().getFieldErrors().stream()
+        String errorMessage = fieldErrorsText(ex.getBindingResult());
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ: " + errorMessage, request);
+    }
+
+    // A value that did not even convert ("abc" for a number) gets a short text of ours, not Spring's class names.
+    private static String fieldErrorsText(BindingResult bindingResult) {
+        return bindingResult.getFieldErrors().stream()
                 .map(error -> TYPE_MISMATCH.equals(error.getCode())
                         ? String.format(MSG_PARAMETER_INVALID, error.getField())
                         : error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ: " + errorMessage, request);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)

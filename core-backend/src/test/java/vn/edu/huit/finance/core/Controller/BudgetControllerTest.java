@@ -299,7 +299,9 @@ class BudgetControllerTest {
                 Arguments.of("a category name of 50 characters, padded with spaces",
                         json(categoryName("  " + "a".repeat(BudgetRequestDto.CATEGORY_NAME_MAX_LENGTH) + " "), AMOUNT, MONTH, SEPTEMBER_FIRST, SEPTEMBER_LAST)),
                 Arguments.of("a blank category name (every category)", json(categoryName("   "), AMOUNT, MONTH, SEPTEMBER_FIRST, SEPTEMBER_LAST)),
-                Arguments.of("an amount with two decimals", json(CATEGORY, "\"amount\":1234.56", MONTH, SEPTEMBER_FIRST, SEPTEMBER_LAST)));
+                Arguments.of("an amount with two decimals", json(CATEGORY, "\"amount\":1234.56", MONTH, SEPTEMBER_FIRST, SEPTEMBER_LAST)),
+                Arguments.of("a start date on the earliest day allowed",
+                        json(CATEGORY, AMOUNT, MONTH, "\"startDate\":\"2000-01-01\"", "\"endDate\":\"2000-01-31\"")));
     }
 
     @ParameterizedTest(name = "accepts {0}")
@@ -352,6 +354,12 @@ class BudgetControllerTest {
                 Arguments.of("end date before start date",
                         json(CATEGORY, AMOUNT, MONTH, "\"startDate\":\"2026-09-30\"", "\"endDate\":\"2026-09-01\""),
                         "Ngày kết thúc không được trước ngày bắt đầu"),
+                Arguments.of("a start date the day before the earliest allowed",
+                        json(CATEGORY, AMOUNT, MONTH, "\"startDate\":\"1999-12-31\"", "\"endDate\":\"2000-01-29\""),
+                        "Ngày bắt đầu không được trước ngày 01/01/2000"),
+                Arguments.of("a start date in 1900",
+                        json(CATEGORY, AMOUNT, MONTH, "\"startDate\":\"1900-01-01\"", "\"endDate\":\"1900-01-31\""),
+                        "Ngày bắt đầu không được trước ngày 01/01/2000"),
                 Arguments.of("a week of 8 days", json(CATEGORY, AMOUNT, WEEK, SEPTEMBER_FIRST, "\"endDate\":\"2026-09-08\""),
                         "vượt quá độ dài của kỳ hạn"),
                 Arguments.of("a month of 32 days", json(CATEGORY, AMOUNT, MONTH, SEPTEMBER_FIRST, "\"endDate\":\"2026-10-02\""),

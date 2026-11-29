@@ -2575,4 +2575,51 @@ class TransactionServiceTest {
         assertEquals(MSG_FUTURE_DATE, refused.getMessage());
         verify(transactionRepo, never()).save(any());
     }
+
+    // ----------------------------------------------------------------- a transaction date before the earliest allowed
+
+    private static final String MSG_DATE_TOO_EARLY = "Ngày giao dịch không được trước ngày 01/01/2000.";
+    private static final LocalDateTime LAST_MOMENT_BEFORE_EARLIEST = LocalDateTime.of(1999, 12, 31, 23, 59);
+
+    @Test
+    void checkoutDatedTheDayBeforeTheEarliestIsRefusedBeforeTheWalletMoves() {
+        clockAt(NOW);
+        checkoutAsAlice();
+        TransactionRequestDto request = checkout(true, "150000");
+        request.setTransactionDate(LAST_MOMENT_BEFORE_EARLIEST);
+
+        InvalidRequestException refused = assertThrows(InvalidRequestException.class, () -> service.createMyTransaction(request));
+
+        assertEquals(MSG_DATE_TOO_EARLY, refused.getMessage());
+        assertMoney(WALLET.toPlainString(), alice.getWalletBalance());
+        verify(transactionRepo, never()).save(any());
+    }
+
+    @Test
+    void checkoutDatedOnTheEarliestDayIsAccepted() {
+        clockAt(NOW);
+        checkoutAsAlice();
+        when(categoryRepo.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
+        TransactionRequestDto request = checkout(true, "150000");
+        request.setCategoryId(FOOD_ID);
+        request.setTransactionDate(LocalDateTime.of(2000, 1, 1, 0, 0));
+
+        service.createMyTransaction(request);
+
+        verify(transactionRepo).save(any(Transaction.class));
+    }
+
+    @Test
+    void editingTheDateToBeforeTheEarliestIsRefused() {
+        clockAt(NOW);
+        aliceHasOwnTransaction(new BigDecimal("100000"), true);
+        TransactionUpdateRequestDto request = update();
+        request.setTransactionDate(LocalDateTime.of(1900, 1, 1, 0, 0));
+
+        InvalidRequestException refused = assertThrows(InvalidRequestException.class,
+                () -> service.updateTransaction(TX_ID, request));
+
+        assertEquals(MSG_DATE_TOO_EARLY, refused.getMessage());
+        verify(transactionRepo, never()).save(any());
+    }
 }

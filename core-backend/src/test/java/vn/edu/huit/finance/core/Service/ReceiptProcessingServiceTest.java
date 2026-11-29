@@ -35,7 +35,6 @@ import vn.edu.huit.finance.core.Entity.User;
 import vn.edu.huit.finance.core.Exception.InvalidImageUrlException;
 import vn.edu.huit.finance.core.Exception.ReceiptConflictException;
 import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
-import vn.edu.huit.finance.core.Exception.TransactionAccessDeniedException;
 import vn.edu.huit.finance.core.Repository.ReceiptProcessingAttemptRepository;
 import vn.edu.huit.finance.core.Repository.ReceiptRepository;
 import vn.edu.huit.finance.core.Security.CurrentUserProvider;
@@ -196,7 +195,7 @@ class ReceiptProcessingServiceTest {
         Receipt bobs = receipt("FAILED", transactionOf(bob));
         repositoryHolds(bobs);
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
+        assertThrows(ReceiptNotFoundException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
 
         assertEquals("FAILED", bobs.getStatus());
         assertMoney("1", bobs.getExtractedTotal());
@@ -209,7 +208,7 @@ class ReceiptProcessingServiceTest {
         Receipt orphan = receipt("FAILED", null);
         repositoryHolds(orphan);
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
+        assertThrows(ReceiptNotFoundException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
 
         assertEquals("FAILED", orphan.getStatus());
         verify(receiptRepo, never()).save(any());
@@ -220,7 +219,7 @@ class ReceiptProcessingServiceTest {
         signedInAsAlice();
         repositoryHolds(receipt("SUCCESS", transactionOf(bob)));
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
+        assertThrows(ReceiptNotFoundException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
     }
 
     @ParameterizedTest
@@ -325,7 +324,7 @@ class ReceiptProcessingServiceTest {
         signedInAsAlice();
         repositoryHolds(receipt("FAILED", transactionOf(bob)));
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
+        assertThrows(ReceiptNotFoundException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("150000")));
 
         verifyNoInteractions(eventPublisher, auditLogService);
     }
@@ -768,8 +767,8 @@ class ReceiptProcessingServiceTest {
                 .thenReturn(Optional.of(receipt("COMPLETED_RAW", null)))
                 .thenReturn(Optional.empty());
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.getMyReceipt(RECEIPT_ID));
-        assertThrows(TransactionAccessDeniedException.class, () -> service.getMyReceipt(RECEIPT_ID));
+        assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceipt(RECEIPT_ID));
+        assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceipt(RECEIPT_ID));
         assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceipt(RECEIPT_ID));
     }
 
@@ -782,7 +781,7 @@ class ReceiptProcessingServiceTest {
                 .thenReturn(Optional.empty());
 
         assertEquals(RECEIPT_ID, service.getMyReceiptOfTransaction(TRANSACTION_ID).getId());
-        assertThrows(TransactionAccessDeniedException.class, () -> service.getMyReceiptOfTransaction(TRANSACTION_ID));
+        assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceiptOfTransaction(TRANSACTION_ID));
         assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceiptOfTransaction(TRANSACTION_ID));
     }
 
@@ -897,9 +896,9 @@ class ReceiptProcessingServiceTest {
         Receipt bobs = receipt("COMPLETED_RAW", transactionOf(bob));
         repositoryHolds(bobs);
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(VERSION)));
+        assertThrows(ReceiptNotFoundException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(VERSION)));
         // Ownership comes first: neither a wrong version nor a wrong state turns the answer into something else.
-        assertThrows(TransactionAccessDeniedException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(99L)));
+        assertThrows(ReceiptNotFoundException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(99L)));
 
         assertEquals("COMPLETED_RAW", bobs.getStatus());
         assertNull(bobs.getVendorName());
@@ -914,7 +913,7 @@ class ReceiptProcessingServiceTest {
                 .thenReturn(Optional.of(receipt("COMPLETED_RAW", null)))
                 .thenReturn(Optional.empty());
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(VERSION)));
+        assertThrows(ReceiptNotFoundException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(VERSION)));
         assertThrows(ReceiptNotFoundException.class, () -> service.editMyReceipt(RECEIPT_ID, fullEdit(VERSION)));
 
         verify(receiptRepo, never()).saveAndFlush(any());
@@ -1312,8 +1311,8 @@ class ReceiptProcessingServiceTest {
                 .thenReturn(Optional.of(receipt("FAILED", null)))
                 .thenReturn(Optional.empty());
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.retryMyReceipt(RECEIPT_ID, retry(NEW_SCAN, CLIENT_ID)));
-        assertThrows(TransactionAccessDeniedException.class, () -> service.retryMyReceipt(RECEIPT_ID, retry(NEW_SCAN, CLIENT_ID)));
+        assertThrows(ReceiptNotFoundException.class, () -> service.retryMyReceipt(RECEIPT_ID, retry(NEW_SCAN, CLIENT_ID)));
+        assertThrows(ReceiptNotFoundException.class, () -> service.retryMyReceipt(RECEIPT_ID, retry(NEW_SCAN, CLIENT_ID)));
         assertThrows(ReceiptNotFoundException.class, () -> service.retryMyReceipt(RECEIPT_ID, retry(NEW_SCAN, CLIENT_ID)));
 
         verify(receiptRepo, never()).claimFailedForRetry(any(), any());
@@ -1543,14 +1542,14 @@ class ReceiptProcessingServiceTest {
     }
 
     @Test
-    void anotherUsersReceiptIsA403_whicheverTransactionCarriesIt() {
+    void anotherUsersReceiptIsA404_whicheverTransactionCarriesIt() {
         signedInAsAlice();
         // The owner column decides: bob's receipt stays bob's even on a transaction of alice.
         repositoryHolds(ownedReceipt("FAILED", bob, transactionOf(alice)));
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.getMyReceipt(RECEIPT_ID));
-        assertThrows(TransactionAccessDeniedException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("1")));
-        assertThrows(TransactionAccessDeniedException.class,
+        assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceipt(RECEIPT_ID));
+        assertThrows(ReceiptNotFoundException.class, () -> service.submitFeedback(RECEIPT_ID, new BigDecimal("1")));
+        assertThrows(ReceiptNotFoundException.class,
                 () -> service.retryMyReceipt(RECEIPT_ID, retry(NEW_SCAN, CLIENT_ID)));
         verify(receiptRepo, never()).saveAndFlush(any());
     }
@@ -1560,7 +1559,7 @@ class ReceiptProcessingServiceTest {
         signedInAsAlice();
         repositoryHolds(receipt("FAILED", null));
 
-        assertThrows(TransactionAccessDeniedException.class, () -> service.getMyReceipt(RECEIPT_ID));
+        assertThrows(ReceiptNotFoundException.class, () -> service.getMyReceipt(RECEIPT_ID));
     }
 
     // ------------------------------------------------------------------------------------- admin receipt detail

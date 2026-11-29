@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.Setter;
 import vn.edu.huit.finance.core.Entity.Budget;
 import vn.edu.huit.finance.core.Entity.BudgetPeriodType;
+import vn.edu.huit.finance.core.Util.DateBounds;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -58,8 +59,14 @@ public class BudgetRequestDto {
     @NotNull(message = "Ngày kết thúc không được để trống")
     private LocalDate endDate;
 
-    // The two rules below are property-level (not a class-level constraint) so that GlobalExceptionHandler, which
+    // The rules below are property-level (not a class-level constraint) so that GlobalExceptionHandler, which
     // reads field errors, reports their messages. Missing dates are already reported by the @NotNull rules above.
+
+    @JsonIgnore
+    @AssertTrue(message = "Ngày bắt đầu không được trước ngày " + DateBounds.EARLIEST_DATE_TEXT)
+    public boolean isStartDateNotBeforeEarliest() {
+        return !DateBounds.isBeforeEarliest(startDate);
+    }
 
     @JsonIgnore
     @AssertTrue(message = "Ngày kết thúc không được trước ngày bắt đầu")

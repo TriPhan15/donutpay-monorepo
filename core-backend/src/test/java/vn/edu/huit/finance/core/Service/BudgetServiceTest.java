@@ -172,7 +172,7 @@ class BudgetServiceTest {
     void createBudget_savesTheBudgetForTheCaller_withTheRequestedCategoryAndPeriod() {
         signedInAsAlice();
         when(categoryRepository.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
-        when(budgetRepository.existsDuplicate(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START)).thenReturn(false);
+        when(budgetRepository.existsOverlapping(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END)).thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> {
             Budget saved = invocation.getArgument(0);
             saved.setId(BUDGET_ID);
@@ -198,7 +198,7 @@ class BudgetServiceTest {
     @Test
     void createBudget_withoutACategory_coversEveryCategory_andChecksDuplicatesForThatCase() {
         signedInAsAlice();
-        when(budgetRepository.existsDuplicate(ALICE_ID, Budget.ALL_CATEGORIES_KEY, BudgetPeriodType.MONTH, START))
+        when(budgetRepository.existsOverlapping(ALICE_ID, Budget.ALL_CATEGORIES_KEY, BudgetPeriodType.MONTH, START, END))
                 .thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -212,7 +212,7 @@ class BudgetServiceTest {
     void createBudget_throwsDuplicate_andSavesNothing_whenTheUserAlreadyHasThatCategoryAndPeriod() {
         signedInAsAlice();
         when(categoryRepository.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
-        when(budgetRepository.existsDuplicate(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START)).thenReturn(true);
+        when(budgetRepository.existsOverlapping(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END)).thenReturn(true);
 
         assertThrows(DuplicateBudgetException.class, () -> service.createBudget(request(FOOD_ID)));
 
@@ -241,7 +241,7 @@ class BudgetServiceTest {
             saved.setId(30L);
             return saved;
         });
-        when(budgetRepository.existsDuplicate(ALICE_ID, 30L, BudgetPeriodType.MONTH, START)).thenReturn(false);
+        when(budgetRepository.existsOverlapping(ALICE_ID, 30L, BudgetPeriodType.MONTH, START, END)).thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> {
             Budget saved = invocation.getArgument(0);
             saved.setId(BUDGET_ID);
@@ -269,7 +269,7 @@ class BudgetServiceTest {
     void createBudget_withAnExistingNameInAnotherCase_reusesThatCategory_andCreatesNone() {
         signedInAsAlice();
         when(categoryRepository.findVisibleByName("Ăn uống", ALICE_ID)).thenReturn(List.of(food));
-        when(budgetRepository.existsDuplicate(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START)).thenReturn(false);
+        when(budgetRepository.existsOverlapping(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END)).thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BudgetResponseDto result = service.createBudget(requestNamed("ăn UỐNG"));
@@ -283,7 +283,7 @@ class BudgetServiceTest {
     void createBudget_withBothAnIdAndAName_usesTheId() {
         signedInAsAlice();
         when(categoryRepository.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
-        when(budgetRepository.existsDuplicate(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START)).thenReturn(false);
+        when(budgetRepository.existsOverlapping(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END)).thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> invocation.getArgument(0));
         BudgetRequestDto request = request(FOOD_ID);
         request.setCategoryName("Thú cưng");
@@ -298,7 +298,7 @@ class BudgetServiceTest {
     @Test
     void createBudget_withABlankNameAndNoId_coversEveryCategory_asBefore() {
         signedInAsAlice();
-        when(budgetRepository.existsDuplicate(ALICE_ID, Budget.ALL_CATEGORIES_KEY, BudgetPeriodType.MONTH, START))
+        when(budgetRepository.existsOverlapping(ALICE_ID, Budget.ALL_CATEGORIES_KEY, BudgetPeriodType.MONTH, START, END))
                 .thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -312,7 +312,7 @@ class BudgetServiceTest {
     void createBudget_byName_throwsDuplicate_whenTheCallerAlreadyHasABudgetForThatCategoryAndPeriod() {
         signedInAsAlice();
         when(categoryRepository.findVisibleByName("Ăn uống", ALICE_ID)).thenReturn(List.of(food));
-        when(budgetRepository.existsDuplicate(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START)).thenReturn(true);
+        when(budgetRepository.existsOverlapping(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END)).thenReturn(true);
 
         assertThrows(DuplicateBudgetException.class, () -> service.createBudget(requestNamed("Ăn uống")));
 
@@ -325,7 +325,7 @@ class BudgetServiceTest {
         Budget existing = budget(BUDGET_ID, alice, null);
         when(budgetRepository.findWithCategoryByIdAndUserId(BUDGET_ID, ALICE_ID)).thenReturn(Optional.of(existing));
         when(categoryRepository.findVisibleByName("Ăn uống", ALICE_ID)).thenReturn(List.of(food));
-        when(budgetRepository.existsDuplicateExcluding(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, BUDGET_ID))
+        when(budgetRepository.existsOverlappingExcluding(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END, BUDGET_ID))
                 .thenReturn(false);
         when(budgetRepository.saveAndFlush(any(Budget.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -343,7 +343,7 @@ class BudgetServiceTest {
         Budget existing = budget(BUDGET_ID, alice, null);
         when(budgetRepository.findWithCategoryByIdAndUserId(BUDGET_ID, ALICE_ID)).thenReturn(Optional.of(existing));
         when(categoryRepository.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
-        when(budgetRepository.existsDuplicateExcluding(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, BUDGET_ID))
+        when(budgetRepository.existsOverlappingExcluding(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END, BUDGET_ID))
                 .thenReturn(false);
         when(budgetRepository.saveAndFlush(existing)).thenReturn(existing);
 
@@ -369,7 +369,7 @@ class BudgetServiceTest {
         assertThrows(BudgetNotFoundException.class, () -> service.updateBudget(BUDGET_ID, request(FOOD_ID)));
 
         verify(budgetRepository, never()).saveAndFlush(any());
-        verify(budgetRepository, never()).existsDuplicateExcluding(any(), anyLong(), any(), any(), any());
+        verify(budgetRepository, never()).existsOverlappingExcluding(any(), anyLong(), any(), any(), any(), any());
         verifyNoInteractions(categoryRepository, auditLogService);
     }
 
@@ -379,7 +379,7 @@ class BudgetServiceTest {
         Budget existing = budget(BUDGET_ID, alice, null);
         when(budgetRepository.findWithCategoryByIdAndUserId(BUDGET_ID, ALICE_ID)).thenReturn(Optional.of(existing));
         when(categoryRepository.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
-        when(budgetRepository.existsDuplicateExcluding(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, BUDGET_ID))
+        when(budgetRepository.existsOverlappingExcluding(ALICE_ID, FOOD_ID, BudgetPeriodType.MONTH, START, END, BUDGET_ID))
                 .thenReturn(true);
 
         assertThrows(DuplicateBudgetException.class, () -> service.updateBudget(BUDGET_ID, request(FOOD_ID)));
