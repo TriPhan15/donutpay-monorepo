@@ -23,6 +23,7 @@ import vn.edu.huit.finance.core.Service.Backup.MongoStandbyFailoverService;
 import vn.edu.huit.finance.core.Service.Backup.MongoStandbyReadService;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Budgets of the authenticated caller. No method takes a user id: the owner is always resolved from the SecurityContext,
@@ -116,7 +117,9 @@ public class BudgetService {
         Long userId = caller.getId();
         Budget budget = findOwnedBudget(budgetId, userId);
         Category category = resolveCategory(request, caller);
-        if (budgetRepository.existsOverlappingExcluding(
+        // Only a change of scope can create an overlap: a budget saved before the overlap rule (the old check only
+        // refused the same start date) must still accept an amount-only edit.
+        if (changesScope(budget, request, category) && budgetRepository.existsOverlappingExcluding(
                 userId, Budget.categoryKeyOf(idOf(category)),
                 request.getPeriodType(), request.getStartDate(), request.getEndDate(), budgetId)) {
             throw duplicateBudget(userId, category, request);
@@ -172,6 +175,14 @@ public class BudgetService {
 
     private static Long idOf(Category category) {
         return category == null ? null : category.getId();
+    }
+
+    /** Whether the request moves the budget to another category, period type or date range. */
+    private static boolean changesScope(Budget budget, BudgetRequestDto request, Category category) {
+        return budget.getCategoryKey() != Budget.categoryKeyOf(idOf(category))
+                || budget.getPeriodType() != request.getPeriodType()
+                || !Objects.equals(budget.getStartDate(), request.getStartDate())
+                || !Objects.equals(budget.getEndDate(), request.getEndDate());
     }
 
     private void applyRequest(Budget budget, BudgetRequestDto request, Category category) {

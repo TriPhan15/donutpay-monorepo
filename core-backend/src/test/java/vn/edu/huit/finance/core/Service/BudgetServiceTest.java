@@ -362,6 +362,23 @@ class BudgetServiceTest {
     }
 
     @Test
+    void updateBudget_skipsTheOverlapCheck_whenOnlyTheAmountChanges() {
+        signedInAsAlice();
+        Budget existing = budget(BUDGET_ID, alice, food);
+        existing.setPeriodType(BudgetPeriodType.MONTH);
+        existing.setStartDate(START);
+        existing.setEndDate(END);
+        when(budgetRepository.findWithCategoryByIdAndUserId(BUDGET_ID, ALICE_ID)).thenReturn(Optional.of(existing));
+        when(categoryRepository.findVisibleById(FOOD_ID, ALICE_ID)).thenReturn(Optional.of(food));
+        when(budgetRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        service.updateBudget(BUDGET_ID, request(FOOD_ID));
+
+        assertEquals(new BigDecimal("2000000"), existing.getAmount());
+        verify(budgetRepository, never()).existsOverlappingExcluding(any(), anyLong(), any(), any(), any(), any());
+    }
+
+    @Test
     void updateBudget_throwsNotFound_andChangesNothing_whenTheBudgetIsNotTheCallers() {
         signedInAsAlice();
         when(budgetRepository.findWithCategoryByIdAndUserId(BUDGET_ID, ALICE_ID)).thenReturn(Optional.empty());
