@@ -200,17 +200,19 @@ class AppRepository {
 
     final me = results[0] as Map<String, dynamic>;
     final txs = results[1] as List<TransactionModel>;
-    final pending = txs
-        .where((t) => t.isUnsynced)
-        .fold<double>(0.0, (s, t) => s + (t.isExpense ? -t.amount : t.amount));
 
     return {
       summaryUser: _userOf(me),
       summaryTransactions: txs,
       summaryWallets: [_mainWallet(walletBalanceOf(me), userId)],
-      summaryPendingWalletChange: pending,
+      summaryPendingWalletChange: pendingWalletChangeOf(txs),
     };
   }
+
+  /// The signed total of the rows of [txs] the server has not confirmed (see [summaryPendingWalletChange]).
+  static double pendingWalletChangeOf(Iterable<TransactionModel> txs) => txs
+      .where((t) => t.isUnsynced)
+      .fold<double>(0.0, (s, t) => s + (t.isExpense ? -t.amount : t.amount));
 
   /// Saves a new transaction made on this device and returns where it ended up.
   ///

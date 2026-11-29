@@ -160,6 +160,7 @@
   "authProcessing": "Đang xử lý...",
   "loginFailedTitle": "Đăng nhập thất bại",
   "loginWrongCredentials": "Sai email hoặc mật khẩu!",
+  "loginTooManyAttempts": "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {minutes} phút.",
   "accountLocked": "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.",
   "loginSocialFailed": "Không đăng nhập được bằng tài khoản mạng xã hội. Vui lòng thử lại.",
   "loginMissingCredentials": "Vui lòng nhập email và mật khẩu.",

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:finance_ai_app/models/app_language.dart';
 import 'package:finance_ai_app/repositories/app_repository.dart';
 import 'package:finance_ai_app/screens/auth/login_page.dart';
 import 'package:finance_ai_app/screens/main_scaffold.dart';
@@ -17,6 +18,7 @@ import '../../helpers/app_settings_scope.dart';
 import '../../helpers/captured_logs.dart';
 import '../../helpers/fake_backend.dart';
 import '../../helpers/fake_local_store.dart';
+import '../../helpers/fake_settings_repository.dart';
 
 const String _loginPath = '/api/auth/login';
 const String _failedTitle = 'Đăng nhập thất bại';
@@ -46,11 +48,17 @@ void main() {
   Future<void> signIn(
     WidgetTester tester, {
     bool untickRememberMe = false,
+    AppLanguage language = AppLanguage.vietnamese,
   }) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(withAppSettings(const LoginScreen()));
+    await tester.pumpWidget(
+      withAppSettings(
+        const LoginScreen(),
+        settings: FakeSettingsRepository(language: language),
+      ),
+    );
     await tester.pumpAndSettle();
     if (untickRememberMe) {
       await tester.tap(find.byType(Checkbox));
@@ -90,6 +98,14 @@ void main() {
       'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
     ),
     (
+      'a 429 after too many wrong passwords',
+      (RequestOptions _) => jsonResponse(429, {
+        'message':
+            'Tài khoản hoặc IP của bạn đang bị tạm khóa 15 phút do nhập sai quá 5 lần!',
+      }),
+      'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+    ),
+    (
       'a server failure',
       (RequestOptions _) => jsonResponse(500, {
         'code': 500,
@@ -122,6 +138,32 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'a 429 after too many wrong passwords is explained in English too',
+    (tester) async {
+      backend.on(
+        'POST',
+        _loginPath,
+        (_) => jsonResponse(429, {
+          'message':
+              'Tài khoản hoặc IP của bạn đang bị tạm khóa 15 phút do nhập sai quá 5 lần!',
+        }),
+      );
+
+      await withCapturedLogs((_) async {
+        await signIn(tester, language: AppLanguage.english);
+      });
+
+      expect(
+        find.text(
+          'Too many failed sign-in attempts. Please try again in 15 minutes.',
+        ),
+        findsOneWidget,
+      );
+      expect(SessionService.currentToken, isNull);
+    },
+  );
 
   group('remember me', () {
     void answerTokensWithUser() => backend.on(

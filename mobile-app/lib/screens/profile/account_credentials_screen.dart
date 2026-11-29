@@ -19,7 +19,7 @@ import 'package:finance_ai_app/widgets/feedback/app_toast.dart';
 
 /// "Đổi mật khẩu" (T9 spec 3.8, mockups R9 + R5 + R10): three fields with an eye button, the five rules always shown
 /// under the new password (met in green, open in orange), a green outline and tick on the confirmation once it matches,
-/// and the button faded until both hold. A change that succeeds swaps the form for a large tick and Xong.
+/// a red line under it once it cannot, and the button faded until both hold. A change that succeeds swaps the form for a large tick and Xong.
 class AccountCredentialsScreen extends StatefulWidget {
   const AccountCredentialsScreen({super.key});
 
@@ -65,6 +65,14 @@ class _AccountCredentialsScreenState extends State<AccountCredentialsScreen> {
   bool get _confirmMatches =>
       _confirmController.text.isNotEmpty &&
       _confirmController.text == _newController.text;
+
+  /// The confirmation can no longer become the new password: it is not the start of it. While the user types it
+  /// correctly it stays a prefix, so the error appears at the first wrong character, not at every keystroke.
+  bool get _confirmMismatch {
+    final confirmation = _confirmController.text;
+    return confirmation.isNotEmpty &&
+        !_newController.text.startsWith(confirmation);
+  }
 
   bool get _ready =>
       _currentController.text.isNotEmpty &&
@@ -236,6 +244,7 @@ class _AccountCredentialsScreenState extends State<AccountCredentialsScreen> {
       icon: Icons.lock_outline_rounded,
       isPassword: true,
       textInputAction: TextInputAction.done,
+      errorText: _confirmMismatch ? loc.resetPasswordMismatch : null,
       onFieldSubmitted: (_) {
         if (_ready) _submit();
       },

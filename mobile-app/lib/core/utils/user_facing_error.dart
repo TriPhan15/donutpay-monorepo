@@ -72,6 +72,12 @@ class UserFacingError {
         false;
   }
 
+  /// Whether core-backend refused [error]'s request with 429: on a sign-in, too many wrong passwords from this email or
+  /// this IP (LoginAttemptService).
+  static bool isTooManyRequests(Object error) =>
+      error is DioException &&
+      error.response?.statusCode == HttpStatus.tooManyRequests;
+
   /// Whether a user reading [loc] can read the messages core-backend writes (see [serverLanguage]).
   static bool readsServerMessages(AppLocalizations loc) =>
       loc.localeName.startsWith(serverLanguage.languageCode);

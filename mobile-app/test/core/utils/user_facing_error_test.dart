@@ -130,6 +130,29 @@ void main() {
     );
   });
 
+  group('UserFacingError.isTooManyRequests', () {
+    test('a 429 answer is too many requests', () {
+      expect(UserFacingError.isTooManyRequests(_answered(429)), isTrue);
+    });
+
+    test('a 401 answer is not', () {
+      expect(UserFacingError.isTooManyRequests(_answered(401)), isFalse);
+    });
+
+    test('no answer at all is not', () {
+      expect(
+        UserFacingError.isTooManyRequests(
+          _unanswered(DioExceptionType.connectionError),
+        ),
+        isFalse,
+      );
+    });
+
+    test('an error that is not a request is not', () {
+      expect(UserFacingError.isTooManyRequests(StateError('x')), isFalse);
+    });
+  });
+
   group('UserFacingError.isAccountLocked', () {
     test(
       'a login refused with the ACCOUNT_LOCKED code is a locked account',
