@@ -36,7 +36,8 @@ import java.util.List;
 public class BudgetService {
 
     private static final String MSG_BUDGET_NOT_FOUND = "Không tìm thấy ngân sách";
-    private static final String MSG_DUPLICATE_BUDGET = "Ngân sách cho danh mục và kỳ hạn này đã tồn tại";
+    private static final String MSG_DUPLICATE_BUDGET =
+            "Đã có ngân sách cùng danh mục và loại kỳ hạn trùng khoảng thời gian này";
     private static final String AUDIT_BUDGET = "%s ngân sách kỳ %s từ %s, %s";
     private static final String AUDIT_CREATED = "Tạo";
     private static final String AUDIT_UPDATED = "Sửa";
@@ -93,9 +94,9 @@ public class BudgetService {
     public BudgetResponseDto createBudget(BudgetRequestDto request) {
         User user = currentUserProvider.getCurrentUser();
         Category category = resolveCategory(request, user);
-        if (budgetRepository.existsDuplicate(
+        if (budgetRepository.existsOverlapping(
                 user.getId(), Budget.categoryKeyOf(idOf(category)),
-                request.getPeriodType(), request.getStartDate())) {
+                request.getPeriodType(), request.getStartDate(), request.getEndDate())) {
             throw duplicateBudget(user.getId(), category, request);
         }
 
@@ -115,9 +116,9 @@ public class BudgetService {
         Long userId = caller.getId();
         Budget budget = findOwnedBudget(budgetId, userId);
         Category category = resolveCategory(request, caller);
-        if (budgetRepository.existsDuplicateExcluding(
+        if (budgetRepository.existsOverlappingExcluding(
                 userId, Budget.categoryKeyOf(idOf(category)),
-                request.getPeriodType(), request.getStartDate(), budgetId)) {
+                request.getPeriodType(), request.getStartDate(), request.getEndDate(), budgetId)) {
             throw duplicateBudget(userId, category, request);
         }
 
@@ -182,8 +183,8 @@ public class BudgetService {
     }
 
     private DuplicateBudgetException duplicateBudget(Long userId, Category category, BudgetRequestDto request) {
-        log.warn("Budget rejected: duplicate, userId={}, categoryId={}, periodType={}, startDate={}",
-                userId, idOf(category), request.getPeriodType(), request.getStartDate());
+        log.warn("Budget rejected: overlaps another, userId={}, categoryId={}, periodType={}, startDate={}, endDate={}",
+                userId, idOf(category), request.getPeriodType(), request.getStartDate(), request.getEndDate());
         return new DuplicateBudgetException(MSG_DUPLICATE_BUDGET);
     }
 

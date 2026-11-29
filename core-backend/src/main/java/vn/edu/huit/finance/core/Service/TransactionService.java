@@ -47,6 +47,7 @@ import vn.edu.huit.finance.core.Service.Backup.MongoStandbyFailoverService;
 import vn.edu.huit.finance.core.Service.Backup.MongoStandbyReadService;
 import vn.edu.huit.finance.core.Service.Cache.StatisticsChange;
 import vn.edu.huit.finance.core.Service.Cache.StatisticsChangedEvent;
+import vn.edu.huit.finance.core.Util.DateBounds;
 import vn.edu.huit.finance.core.Util.ReceiptReviewMessages;
 import vn.edu.huit.finance.core.Util.SavingsContributions;
 
@@ -110,6 +111,7 @@ public class TransactionService {
     private static final String MSG_USER_NOT_FOUND = "Không tìm thấy người dùng";
     private static final String MSG_DUPLICATE_RECEIPT = "Hóa đơn này có vẻ đã được lưu trước đó";
     private static final String MSG_FUTURE_DATE = "Ngày giao dịch không được ở tương lai.";
+    private static final String MSG_DATE_TOO_EARLY = "Ngày giao dịch không được trước ngày " + DateBounds.EARLIEST_DATE_TEXT + ".";
 
     /** How far past the server's now a transaction date may be (time zones, a phone clock a little ahead). */
     static final Duration FUTURE_DATE_TOLERANCE = Duration.ofDays(1);
@@ -246,7 +248,7 @@ public class TransactionService {
             }
         }
         // After the replay lookup: a retry of a checkout already recorded is still answered with the original.
-        refuseFutureDate(request.getTransactionDate(), userId);
+        refuseOutOfRangeDate(request.getTransactionDate(), userId);
 
         Category category = resolveCategory(request.getCategoryId(), request.getCategoryName(), request.isExpense(), user, actor);
         if (!savingsAllowed && SavingsContributions.isSavingsCategory(category)) {
@@ -324,7 +326,7 @@ public class TransactionService {
         User caller = currentUserProvider.getCurrentUser();
         Transaction transaction = findOwnedTransaction(transactionId, caller.getId());
         refuseSavingsContribution(transaction, caller.getId());
-        refuseFutureDate(request.getTransactionDate(), caller.getId());
+        refuseOutOfRangeDate(request.getTransactionDate(), caller.getId());
         BigDecimal newAmount = request.getAmount() != null ? request.getAmount() : transaction.getAmount();
         boolean newExpense = request.getExpense() != null ? request.getExpense() : transaction.isExpense();
         AuditActor actor = AuditActor.of(caller);
@@ -851,9 +853,19 @@ public class TransactionService {
         return walletChange.signum() == 0 ? "" : String.format(AUDIT_WALLET_CHANGE, sign(walletChange), walletChange.toPlainString());
     }
 
-    /** Refuses (400) a transaction date more than {@link #FUTURE_DATE_TOLERANCE} past now; null means "not sent". */
-    private void refuseFutureDate(LocalDateTime transactionDate, Long userId) {
-        if (transactionDate != null && transactionDate.isAfter(LocalDateTime.now(clock).plus(FUTURE_DATE_TOLERANCE))) {
+    /**
+     * Refuses (400) a transaction date before {@link DateBounds#EARLIEST_DATE} or more than {@link #FUTURE_DATE_TOLERANCE}
+     * past now; null means "not sent".
+     */
+    private void refuseOutOfRangeDate(LocalDateTime transactionDate, Long userId) {
+        if (transactionDate == null) {
+            return;
+        }
+        if (DateBounds.isBeforeEarliest(transactionDate.toLocalDate())) {
+            log.warn("Transaction date before the earliest allowed refused, userId={}, transactionDate={}", userId, transactionDate);
+            throw new InvalidRequestException(MSG_DATE_TOO_EARLY);
+        }
+        if (transactionDate.isAfter(LocalDateTime.now(clock).plus(FUTURE_DATE_TOLERANCE))) {
             log.warn("Transaction date in the future refused, userId={}, transactionDate={}", userId, transactionDate);
             throw new InvalidRequestException(MSG_FUTURE_DATE);
         }

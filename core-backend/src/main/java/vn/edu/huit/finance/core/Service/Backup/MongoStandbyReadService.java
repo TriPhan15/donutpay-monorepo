@@ -24,7 +24,6 @@ import vn.edu.huit.finance.core.Entity.TransactionSortField;
 import vn.edu.huit.finance.core.Entity.User;
 import vn.edu.huit.finance.core.Exception.BudgetNotFoundException;
 import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
-import vn.edu.huit.finance.core.Exception.TransactionAccessDeniedException;
 import vn.edu.huit.finance.core.Repository.Mongo.PgBackupBudgetRepository;
 import vn.edu.huit.finance.core.Repository.Mongo.PgBackupCategoryRepository;
 import vn.edu.huit.finance.core.Repository.Mongo.PgBackupSavingGoalRepository;
@@ -56,7 +55,6 @@ public class MongoStandbyReadService {
     private static final int DASHBOARD_RECENT_COUNT = 5;
     private static final String MSG_BUDGET_NOT_FOUND = "Không tìm thấy ngân sách";
     private static final String MSG_RECEIPT_NOT_FOUND = "Không tìm thấy hóa đơn";
-    private static final String MSG_RECEIPT_FORBIDDEN = "Bạn không có quyền thao tác trên hóa đơn này";
     private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
 
     private final PgBackupUserRepository backupUserRepo;
@@ -253,7 +251,7 @@ public class MongoStandbyReadService {
                 .orElseThrow(() -> new ReceiptNotFoundException(MSG_RECEIPT_NOT_FOUND));
         Long ownerId = txDoc.getReceipt().getOwnerId() != null ? txDoc.getReceipt().getOwnerId() : txDoc.getUserId();
         if (!Objects.equals(ownerId, userId) || userId == null) {
-            throw new TransactionAccessDeniedException(MSG_RECEIPT_FORBIDDEN);
+            throw new ReceiptNotFoundException(MSG_RECEIPT_NOT_FOUND);
         }
         return txDoc.getReceipt().toReceiptResponseDto(txDoc.getId());
     }
@@ -267,7 +265,7 @@ public class MongoStandbyReadService {
         }
         Long ownerId = txDoc.getReceipt().getOwnerId() != null ? txDoc.getReceipt().getOwnerId() : txDoc.getUserId();
         if (!Objects.equals(ownerId, userId) || userId == null) {
-            throw new TransactionAccessDeniedException(MSG_RECEIPT_FORBIDDEN);
+            throw new ReceiptNotFoundException(MSG_RECEIPT_NOT_FOUND);
         }
         return txDoc.getReceipt().toReceiptResponseDto(txDoc.getId());
     }

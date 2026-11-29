@@ -32,6 +32,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -94,6 +96,24 @@ class TransactionSearchControllerTest {
     @Test
     void page_beyondResultWindow_400() throws Exception {
         mockMvc.perform(signedIn("?q=pho&page=200")).andExpect(status().isBadRequest());
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void page_notANumber_400WithOurTextNotSpringsConversionMessage() throws Exception {
+        mockMvc.perform(signedIn("?q=pho&page=abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("Dữ liệu không hợp lệ: Giá trị của tham số page không hợp lệ"));
+        verifyNoInteractions(searchService);
+    }
+
+    @Test
+    void size_notANumber_400NamesTheParameter() throws Exception {
+        mockMvc.perform(signedIn("?q=pho&size=1e3"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(not(containsString("java.lang"))))
+                .andExpect(jsonPath("$.message").value(containsString("tham số size")));
         verifyNoInteractions(searchService);
     }
 

@@ -30,7 +30,7 @@ import vn.edu.huit.finance.core.Entity.User;
 import vn.edu.huit.finance.core.Exception.DuplicateReceiptException;
 import vn.edu.huit.finance.core.Exception.InsufficientBalanceException;
 import vn.edu.huit.finance.core.Exception.InvalidCategoryException;
-import vn.edu.huit.finance.core.Exception.TransactionAccessDeniedException;
+import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
 import vn.edu.huit.finance.core.Repository.CategoryRepository;
 import vn.edu.huit.finance.core.Repository.ReceiptProcessingAttemptRepository;
 import vn.edu.huit.finance.core.Repository.ReceiptRepository;
@@ -390,11 +390,11 @@ class TransactionServiceRollbackTest {
     }
 
     @Test
-    void anotherUserGets403ForTheReceiptOfAliceAndItIsUntouched() {
+    void anotherUserGets404ForTheReceiptOfAliceAndItIsUntouched() {
         Long receiptId = failedReceiptOfAlice();
         doReturn(persistBob()).when(currentUserProvider).getCurrentUser();
 
-        assertThrows(TransactionAccessDeniedException.class, () -> receiptService.submitFeedback(receiptId, new BigDecimal("1")));
+        assertThrows(ReceiptNotFoundException.class, () -> receiptService.submitFeedback(receiptId, new BigDecimal("1")));
 
         Receipt stored = receiptRepository.findById(receiptId).orElseThrow();
         assertEquals("FAILED", stored.getStatus());

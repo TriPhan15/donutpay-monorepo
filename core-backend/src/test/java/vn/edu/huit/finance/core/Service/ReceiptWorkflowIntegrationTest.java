@@ -28,7 +28,6 @@ import vn.edu.huit.finance.core.Entity.ReceiptProcessingAttempt;
 import vn.edu.huit.finance.core.Entity.Transaction;
 import vn.edu.huit.finance.core.Entity.User;
 import vn.edu.huit.finance.core.Exception.ReceiptConflictException;
-import vn.edu.huit.finance.core.Exception.TransactionAccessDeniedException;
 import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
 import vn.edu.huit.finance.core.Repository.CategoryRepository;
 import vn.edu.huit.finance.core.Repository.ReceiptProcessingAttemptRepository;
@@ -624,12 +623,12 @@ class ReceiptWorkflowIntegrationTest {
         events.forget();
         signedInAs(bobId);
 
-        assertThrows(TransactionAccessDeniedException.class, () -> receiptService.getMyReceipt(readId));
-        assertThrows(TransactionAccessDeniedException.class, () -> receiptService.getMyReceiptOfTransaction(readTransactionId));
-        assertThrows(TransactionAccessDeniedException.class,
+        assertThrows(ReceiptNotFoundException.class, () -> receiptService.getMyReceipt(readId));
+        assertThrows(ReceiptNotFoundException.class, () -> receiptService.getMyReceiptOfTransaction(readTransactionId));
+        assertThrows(ReceiptNotFoundException.class,
                 () -> receiptService.editMyReceipt(readId, edit(0L, "Của Bob", "1", null)));
-        assertThrows(TransactionAccessDeniedException.class, () -> receiptService.retryMyReceipt(failedId, retry(NEW_SCAN, "bob-1")));
-        assertThrows(TransactionAccessDeniedException.class, () -> receiptService.submitFeedback(failedId, new BigDecimal("1")));
+        assertThrows(ReceiptNotFoundException.class, () -> receiptService.retryMyReceipt(failedId, retry(NEW_SCAN, "bob-1")));
+        assertThrows(ReceiptNotFoundException.class, () -> receiptService.submitFeedback(failedId, new BigDecimal("1")));
         assertThrows(ReceiptNotFoundException.class, () -> transactionService.cancelMyReceipt(readId));
 
         Receipt read = stored(readId);
@@ -681,10 +680,10 @@ class ReceiptWorkflowIntegrationTest {
 
         for (Long userId : List.of(aliceId, bobId)) {
             signedInAs(userId);
-            assertThrows(TransactionAccessDeniedException.class, () -> receiptService.getMyReceipt(orphanId));
-            assertThrows(TransactionAccessDeniedException.class,
+            assertThrows(ReceiptNotFoundException.class, () -> receiptService.getMyReceipt(orphanId));
+            assertThrows(ReceiptNotFoundException.class,
                     () -> receiptService.editMyReceipt(orphanId, edit(0L, "Của tôi", null, null)));
-            assertThrows(TransactionAccessDeniedException.class, () -> receiptService.retryMyReceipt(orphanId, retry(NEW_SCAN, null)));
+            assertThrows(ReceiptNotFoundException.class, () -> receiptService.retryMyReceipt(orphanId, retry(NEW_SCAN, null)));
         }
 
         Receipt stored = receiptRepository.findById(orphanId).orElseThrow();

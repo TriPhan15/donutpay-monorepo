@@ -31,7 +31,6 @@ import vn.edu.huit.finance.core.Exception.GlobalExceptionHandler;
 import vn.edu.huit.finance.core.Exception.InvalidRequestException;
 import vn.edu.huit.finance.core.Exception.ReceiptConflictException;
 import vn.edu.huit.finance.core.Exception.ReceiptNotFoundException;
-import vn.edu.huit.finance.core.Exception.TransactionAccessDeniedException;
 import vn.edu.huit.finance.core.Repository.UserRepository;
 import vn.edu.huit.finance.core.Security.CustomUserDetailsService;
 import vn.edu.huit.finance.core.Security.JwtAuthFilter;
@@ -144,14 +143,14 @@ class ReceiptControllerTest {
     // ------------------------------------------------------------------------------------------------------- refusals
 
     @Test
-    void aReceiptOfSomebodyElseIsAnswered403() throws Exception {
-        doThrow(new TransactionAccessDeniedException("Bạn không có quyền thao tác trên hóa đơn này"))
+    void aReceiptOfSomebodyElseIsAnswered404LikeAMissingOne() throws Exception {
+        doThrow(new ReceiptNotFoundException("Không tìm thấy hóa đơn"))
                 .when(receiptProcessingService).submitFeedback(any(), any());
 
         mockMvc.perform(signedInPost(URL + "?manualAmount=150000"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(403))
-                .andExpect(jsonPath("$.message").value("Bạn không có quyền thao tác trên hóa đơn này"));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy hóa đơn"));
     }
 
     static Stream<Arguments> otherRefusals() {
@@ -441,8 +440,6 @@ class ReceiptControllerTest {
 
     static Stream<Arguments> refusalsOfTheLifecycle() {
         return Stream.of(
-                Arguments.of(new TransactionAccessDeniedException("Bạn không có quyền thao tác trên hóa đơn này"), 403,
-                        "Bạn không có quyền thao tác trên hóa đơn này"),
                 Arguments.of(new ReceiptNotFoundException("Không tìm thấy hóa đơn"), 404, "Không tìm thấy hóa đơn"),
                 Arguments.of(new ReceiptConflictException("Chỉ có thể thử lại hóa đơn đang ở trạng thái lỗi (FAILED)"), 409,
                         "Chỉ có thể thử lại hóa đơn đang ở trạng thái lỗi (FAILED)"),

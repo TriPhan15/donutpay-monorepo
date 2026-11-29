@@ -30,17 +30,22 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
     List<Budget> findCoveringDate(@Param("userId") Long userId, @Param("coveredOn") LocalDate coveredOn,
                                   @Param("categoryKeys") Collection<Long> categoryKeys);
 
+    // Two budgets of the same owner, category and period type may not cover a common day (inclusive ranges): one that
+    // only touches another (ends the day before it starts) is fine. A WEEK and a MONTH budget of one category may overlap.
     @Query("select count(b) > 0 from Budget b where b.user.id = :userId and b.categoryKey = :categoryKey "
-            + "and b.periodType = :periodType and b.startDate = :startDate")
-    boolean existsDuplicate(@Param("userId") Long userId, @Param("categoryKey") long categoryKey,
-                            @Param("periodType") BudgetPeriodType periodType, @Param("startDate") LocalDate startDate);
+            + "and b.periodType = :periodType and b.startDate <= :endDate and b.endDate >= :startDate")
+    boolean existsOverlapping(@Param("userId") Long userId, @Param("categoryKey") long categoryKey,
+                              @Param("periodType") BudgetPeriodType periodType,
+                              @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
-    /** Same check for an update: the budget being updated must not count as its own duplicate. */
+    /** Same check for an update: the budget being updated must not count as overlapping itself. */
     @Query("select count(b) > 0 from Budget b where b.user.id = :userId and b.categoryKey = :categoryKey "
-            + "and b.periodType = :periodType and b.startDate = :startDate and b.id <> :excludedId")
-    boolean existsDuplicateExcluding(@Param("userId") Long userId, @Param("categoryKey") long categoryKey,
-                                     @Param("periodType") BudgetPeriodType periodType,
-                                     @Param("startDate") LocalDate startDate, @Param("excludedId") Long excludedId);
+            + "and b.periodType = :periodType and b.startDate <= :endDate and b.endDate >= :startDate "
+            + "and b.id <> :excludedId")
+    boolean existsOverlappingExcluding(@Param("userId") Long userId, @Param("categoryKey") long categoryKey,
+                                       @Param("periodType") BudgetPeriodType periodType,
+                                       @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate,
+                                       @Param("excludedId") Long excludedId);
 
     @Query("select b from Budget b join fetch b.user left join fetch b.category order by b.id")
     List<Budget> findAllWithUserAndCategory();
