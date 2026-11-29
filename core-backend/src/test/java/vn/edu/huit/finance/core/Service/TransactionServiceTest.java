@@ -2622,4 +2622,19 @@ class TransactionServiceTest {
         assertEquals(MSG_DATE_TOO_EARLY, refused.getMessage());
         verify(transactionRepo, never()).save(any());
     }
+
+    @Test
+    void anAmountEditKeepsAnOldRowWhoseSavedDateIsOutOfRange() {
+        clockAt(NOW);
+        Transaction transaction = aliceHasOwnTransaction(HUNDRED_THOUSAND, true);
+        LocalDateTime savedBeforeTheRule = LocalDateTime.of(1900, 1, 1, 0, 0);
+        transaction.setTransactionDate(savedBeforeTheRule);
+        TransactionUpdateRequestDto request = updateAmount("60000");
+        request.setTransactionDate(savedBeforeTheRule);
+
+        service.updateTransaction(TX_ID, request);
+
+        assertMoney("60000", transaction.getAmount());
+        assertEquals(savedBeforeTheRule, transaction.getTransactionDate());
+    }
 }

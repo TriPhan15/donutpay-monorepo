@@ -326,7 +326,11 @@ public class TransactionService {
         User caller = currentUserProvider.getCurrentUser();
         Transaction transaction = findOwnedTransaction(transactionId, caller.getId());
         refuseSavingsContribution(transaction, caller.getId());
-        refuseOutOfRangeDate(request.getTransactionDate(), caller.getId());
+        // Only a new date is checked: an older client sends the saved date back on every edit, and a row saved before
+        // the range rule must still accept an amount-only edit.
+        if (!Objects.equals(request.getTransactionDate(), transaction.getTransactionDate())) {
+            refuseOutOfRangeDate(request.getTransactionDate(), caller.getId());
+        }
         BigDecimal newAmount = request.getAmount() != null ? request.getAmount() : transaction.getAmount();
         boolean newExpense = request.getExpense() != null ? request.getExpense() : transaction.isExpense();
         AuditActor actor = AuditActor.of(caller);
