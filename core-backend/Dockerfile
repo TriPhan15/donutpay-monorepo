@@ -11,6 +11,9 @@ RUN mvn clean package -DskipTests
 # STAGE 2: RUN
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
+# archive/security.ubuntu.com time out from EC2 (29/11/2026); the kernel.org mirror carries the same jammy packages.
+ARG UBUNTU_MIRROR=http://mirrors.edge.kernel.org/ubuntu
+RUN sed -i "s|http://archive.ubuntu.com/ubuntu|${UBUNTU_MIRROR}|g; s|http://security.ubuntu.com/ubuntu|${UBUNTU_MIRROR}|g" /etc/apt/sources.list
 # pg_dump/pg_restore for the admin backups: jammy ships client 14, which refuses the PostgreSQL 15 server, so the
 # client comes from the PostgreSQL apt repository at the server's major version.
 RUN apt-get update && apt-get install -y curl tini ca-certificates \
