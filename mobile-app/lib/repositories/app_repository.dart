@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:finance_ai_app/core/constants/transaction_categories.dart';
+import 'package:finance_ai_app/core/utils/transaction_date_limit.dart';
 import 'package:finance_ai_app/core/utils/user_facing_error.dart';
 import 'package:finance_ai_app/di/injection_container.dart';
 import 'package:finance_ai_app/l10n/app_localizations.dart';
@@ -27,9 +28,14 @@ class TransactionRefusedException implements Exception {
   final String? message;
 
   /// The reason, ready to show in the language of [loc]: the server's own when the user can read it, else a fixed text.
-  String messageFor(AppLocalizations loc) =>
-      (UserFacingError.readsServerMessages(loc) ? message : null) ??
-      loc.transactionRefused;
+  /// A date too far ahead is told in every language.
+  String messageFor(AppLocalizations loc) {
+    if (message?.trim() == TransactionDateLimit.serverRefusal) {
+      return loc.transactionDateTooFarAhead;
+    }
+    return (UserFacingError.readsServerMessages(loc) ? message : null) ??
+        loc.transactionRefused;
+  }
 
   @override
   String toString() => 'TransactionRefusedException: $message';

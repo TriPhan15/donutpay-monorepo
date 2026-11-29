@@ -129,4 +129,57 @@ void main() {
       },
     );
   });
+
+  group('UserFacingError.isAccountLocked', () {
+    test(
+      'a login refused with the ACCOUNT_LOCKED code is a locked account',
+      () {
+        expect(
+          UserFacingError.isAccountLocked(
+            _answered(403, {'code': 'ACCOUNT_LOCKED', 'message': 'x'}),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'an API request refused with the locked message is a locked account',
+      () {
+        expect(
+          UserFacingError.isAccountLocked(
+            _answered(403, {'code': 403, 'message': 'Tài khoản đã bị khóa.'}),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('another 403 is not a locked account', () {
+      expect(
+        UserFacingError.isAccountLocked(
+          _answered(403, {'code': 403, 'message': 'Không có quyền truy cập'}),
+        ),
+        isFalse,
+      );
+      expect(UserFacingError.isAccountLocked(_answered(403)), isFalse);
+    });
+
+    test('a 401 with the locked message is not a locked account', () {
+      expect(
+        UserFacingError.isAccountLocked(
+          _answered(401, {'message': 'Tài khoản đã bị khóa.'}),
+        ),
+        isFalse,
+      );
+    });
+
+    test('a locked account is told in the language of the user', () {
+      final locked = _answered(403, {'code': 'ACCOUNT_LOCKED', 'message': 'x'});
+
+      expect(UserFacingError.messageOf(locked, _vi), _vi.accountLocked);
+      expect(UserFacingError.messageOf(locked, _en), _en.accountLocked);
+      expect(_en.accountLocked, isNot(_vi.accountLocked));
+    });
+  });
 }

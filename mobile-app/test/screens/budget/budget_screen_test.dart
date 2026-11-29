@@ -257,6 +257,25 @@ void main() {
       );
     });
 
+    testWidgets('a locked account (403) is reported as locked, not expired', (
+      tester,
+    ) async {
+      backend.on(
+        'GET',
+        '/api/budgets',
+        (_) => jsonResponse(403, {
+          'code': 403,
+          'message': 'Tài khoản đã bị khóa.',
+        }),
+      );
+
+      await pumpScreen(tester);
+
+      final vi = lookupAppLocalizations(const Locale('vi'));
+      expect(find.text(vi.accountLocked), findsOneWidget);
+      expect(find.text(vi.errorSessionExpired), findsNothing);
+    });
+
     testWidgets('without a session nothing is asked and the user is told', (
       tester,
     ) async {

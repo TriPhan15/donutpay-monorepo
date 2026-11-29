@@ -692,6 +692,18 @@ abstract class AppLocalizations {
   /// **'The server refused this transaction. Please check the details.'**
   String get transactionRefused;
 
+  /// Shown under the amount of a transaction form once the user has touched it and it is empty or 0.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount must be greater than 0.'**
+  String get transactionAmountRequired;
+
+  /// Shown under the date of a transaction form when it is more than one day ahead, and when the server refuses a transaction for that reason.
+  ///
+  /// In en, this message translates to:
+  /// **'The transaction date cannot be in the future.'**
+  String get transactionDateTooFarAhead;
+
   /// Name shown for an account that has neither a username nor an email.
   ///
   /// In en, this message translates to:
@@ -1045,6 +1057,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wrong email or password.'**
   String get loginWrongCredentials;
+
+  /// Shown when the server answers that the account is locked by an administrator: on login, and in a toast on the login screen when the app is signed out because of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been locked. Please contact the administrator.'**
+  String get accountLocked;
 
   /// Shown when a Google or Facebook login fails for an unknown reason.
   ///

@@ -9,6 +9,7 @@ import 'package:finance_ai_app/core/constants/transaction_categories.dart';
 import 'package:finance_ai_app/core/extensions/build_context_extension.dart';
 import 'package:finance_ai_app/core/theme/app_typography.dart';
 import 'package:finance_ai_app/core/utils/money_input_formatter.dart';
+import 'package:finance_ai_app/core/utils/transaction_date_limit.dart';
 import 'package:finance_ai_app/core/utils/user_facing_error.dart';
 import 'package:finance_ai_app/models/receipt_scan_result.dart';
 import 'package:finance_ai_app/models/review_exit.dart';
@@ -166,9 +167,15 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     return (avg: sum / count, count: count);
   }
 
-  /// The buttons follow the total: faded while it is not a positive amount.
+  /// A date read from the receipt or picked that core-backend would refuse.
+  bool get _dateTooFarAhead =>
+      TransactionDateLimit.isTooFarAhead(_selectedDate);
+
+  /// The buttons follow the total and the date: faded while the total is not a positive amount or the date is too far
+  /// ahead.
   bool get _canSave =>
-      MoneyInputFormatter.parse(_amountController.text) != null;
+      MoneyInputFormatter.parse(_amountController.text) != null &&
+      !_dateTooFarAhead;
 
   /// Reads the photo with DONUT, unless the form was opened with a scan already read (the scan queue).
   Future<void> _callDonutApi() async {
@@ -291,7 +298,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
   /// when it cannot be sent, so a lost answer never makes the user save (and pay) it twice.
   Future<void> _saveToDatabase(ReviewExit exit) async {
     final amount = MoneyInputFormatter.parse(_amountController.text);
-    if (_isSaving || amount == null) return;
+    if (_isSaving || amount == null || _dateTooFarAhead) return;
     final loc = context.loc;
     final userId = SessionService.currentUserId;
     if (userId == null) {
@@ -441,7 +448,12 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
     ];
   }
 
+  String? get _dateError =>
+      _dateTooFarAhead ? context.loc.transactionDateTooFarAhead : null;
+
+  /// No hint while the date is in error: the error says what to do.
   String? get _dateHint {
+    if (_dateTooFarAhead) return null;
     if (_dateIsFallback) return context.loc.reviewDateHint;
     return _dateNeedsCheck ? context.loc.reviewDateDoubtHint : null;
   }
@@ -469,6 +481,7 @@ class _ReviewFormPageState extends State<ReviewFormPage> {
       pastStoreRating: pastRating,
       date: _selectedDate,
       dateHint: _dateHint,
+      dateError: _dateError,
       onDatePicked: _onDatePicked,
       outsideCurrentMonth: _isOutsideCurrentMonth,
       shortcuts: _shortcuts,
@@ -566,6 +579,7 @@ class _ReviewFields extends StatelessWidget {
     required this.pastStoreRating,
     required this.date,
     required this.dateHint,
+    required this.dateError,
     required this.onDatePicked,
     required this.outsideCurrentMonth,
     required this.shortcuts,
@@ -591,6 +605,7 @@ class _ReviewFields extends StatelessWidget {
   final ({double avg, int count})? pastStoreRating;
   final DateTime date;
   final String? dateHint;
+  final String? dateError;
   final ValueChanged<DateTime> onDatePicked;
   final bool outsideCurrentMonth;
   final List<String> shortcuts;
@@ -664,6 +679,7 @@ class _ReviewFields extends StatelessWidget {
             controller: amountController,
             label: loc.reviewTotal,
             onChanged: onTotalChanged,
+            requirePositive: true,
           ),
         ),
         const SizedBox(height: _gap),
@@ -676,6 +692,8 @@ class _ReviewFields extends StatelessWidget {
             forTransaction: true,
             withTime: true,
             value: date,
+            lastDate: TransactionDateLimit.latest(DateTime.now()),
+            errorText: dateError,
             onChanged: onDatePicked,
           ),
         ),

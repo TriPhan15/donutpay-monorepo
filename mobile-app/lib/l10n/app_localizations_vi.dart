@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -336,6 +337,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Máy chủ từ chối giao dịch này. Vui lòng kiểm tra lại thông tin.';
 
   @override
+  String get transactionAmountRequired => 'Số tiền phải lớn hơn 0.';
+
+  @override
+  String get transactionDateTooFarAhead =>
+      'Ngày giao dịch không được ở tương lai.';
+
+  @override
   String get defaultUserName => 'Người dùng';
 
   @override
@@ -526,6 +534,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get loginWrongCredentials => 'Sai email hoặc mật khẩu!';
+
+  @override
+  String get accountLocked =>
+      'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.';
 
   @override
   String get loginSocialFailed =>

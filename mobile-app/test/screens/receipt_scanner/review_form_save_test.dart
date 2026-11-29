@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:finance_ai_app/core/utils/transaction_date_limit.dart';
 import 'package:finance_ai_app/models/receipt_scan_result.dart';
 import 'package:finance_ai_app/core/constants/input_limits.dart';
 import 'package:finance_ai_app/core/constants/transaction_categories.dart';
@@ -1157,6 +1158,86 @@ void main() {
       expect(scans(), 0);
       expect(sentBodies(), hasLength(1));
       expect(sentBodies().single['rawReceiptData'], jsonEncode(scan.raw));
+    });
+  });
+
+  group('amount and date checks', () {
+    const amountError = 'Số tiền phải lớn hơn 0.';
+    const dateError = 'Ngày giao dịch không được ở tương lai.';
+
+    String inDays(int days) => DateFormat(
+      'dd/MM/yyyy HH:mm',
+    ).format(DateTime.now().add(Duration(days: days)));
+
+    testWidgets(
+      'a total the AI could not read shows no amount error before it is typed',
+      (tester) async {
+        backend.on('POST', _scan, (_) => _scanned(total: 0));
+        await openForm(tester);
+
+        expect(find.text(amountError), findsNothing);
+      },
+    );
+
+    testWidgets('a total cleared by the user shows the error under it', (
+      tester,
+    ) async {
+      await openForm(tester);
+
+      await tester.enterText(_total, '');
+      await tester.pump();
+
+      expect(find.text(amountError), findsOneWidget);
+    });
+
+    testWidgets(
+      'a receipt date more than one day ahead is an error under the field',
+      (tester) async {
+        backend.on('POST', _scan, (_) => _scanned(timestamp: inDays(3)));
+        await openForm(tester);
+
+        expect(find.text(dateError), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a receipt date more than one day ahead fades both buttons and sends nothing',
+      (tester) async {
+        backend.on('POST', _scan, (_) => _scanned(timestamp: inDays(3)));
+        await openForm(tester);
+
+        final bar = tester.widget<Opacity>(
+          find.ancestor(of: _save, matching: find.byType(Opacity)),
+        );
+        expect(bar.opacity, FormSubmitBar.disabledOpacity);
+        await tester.tap(_save, warnIfMissed: false);
+        await tester.tap(_saveAndScan, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(sentBodies(), isEmpty);
+        expect(uploads(), 0);
+      },
+    );
+
+    testWidgets('a receipt date of today shows no date error', (tester) async {
+      backend.on('POST', _scan, (_) => _scanned(timestamp: inDays(0)));
+      await openForm(tester);
+
+      expect(find.text(dateError), findsNothing);
+    });
+
+    testWidgets('the date picker offers no day more than one day ahead', (
+      tester,
+    ) async {
+      await openForm(tester);
+
+      final lastDate = tester
+          .widget<DateField>(find.byType(DateField))
+          .lastDate;
+      expect(lastDate, isNotNull);
+      expect(
+        lastDate!.isAfter(DateTime.now().add(TransactionDateLimit.maxAhead)),
+        isFalse,
+      );
     });
   });
 }

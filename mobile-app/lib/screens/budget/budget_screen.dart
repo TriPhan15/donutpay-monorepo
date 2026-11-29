@@ -62,9 +62,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
     });
   }
 
-  /// A missing or refused login (401 or 403) means the session is over; anything else as [UserFacingError] words it.
+  /// A missing or refused login (401 or 403) means the session is over, unless the account is locked; anything else as
+  /// [UserFacingError] words it.
   static String _messageOf(Object error, AppLocalizations loc) {
-    if (error is DioException) {
+    if (error is DioException && !UserFacingError.isAccountLocked(error)) {
       final status = error.response?.statusCode;
       if (status == _httpUnauthorized || status == _httpForbidden) {
         return loc.errorSessionExpired;
